@@ -6,48 +6,139 @@
 
 **Spatio-temporal Knowledge Aggregation Network for Detection and Analysis**
 
-*Raumzeitliches Wissensaggregationsnetz zur Detektion und Analyse*
-
-Engineered by **Shreyash**
+Real-time open-source intelligence on one globe · Engineered by **Shreyash**
 
 [![CI](https://github.com/shreyashsinghegi2-oss/skanda/actions/workflows/ci.yml/badge.svg)](https://github.com/shreyashsinghegi2-oss/skanda/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-00D4FF?style=flat-square)](LICENSE)
 [![Next.js 16](https://img.shields.io/badge/Next.js-16-0B1220?style=flat-square&logo=next.js)](https://nextjs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-2D6A73?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![MapLibre GL](https://img.shields.io/badge/MapLibre_GL-WebGL-C0C6D4?style=flat-square)](https://maplibre.org)
+[![Tests](https://img.shields.io/badge/tests-2%2C000%2B-00D4FF?style=flat-square)](#development)
 
-A real-time, open-source geospatial intelligence platform. SKANDA fuses live aircraft, ships, satellites, earthquakes, fires, weather, conflict events, cameras, cyber signals and news on one GPU-rendered globe, and keeps every source labelled as live, delayed, curated or estimated.
+[What it is](#what-skanda-is) · [Screenshots](#screenshots) · [Capabilities](#capabilities) · [Quick start](#quick-start) · [Configuration](#configuration) · [Architecture](#architecture) · [Roadmap](#roadmap)
 
-[Quick start](#quick-start) · [Configuration](#configuration) · [Features](#features) · [Architecture](#architecture) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+<img src="docs/screenshots/globe.jpg" alt="SKANDA globe with public cameras, conflict zones and submarine cables" width="100%" />
 
 </div>
 
 ---
 
-## Highlights
+## What SKANDA is
+
+The signals that matter in a crisis are public but scattered. Ship positions, flights, earthquakes, official warnings, conflict reports, satellite images and news each live on a different website, in a different format, on a different clock. Putting them together by hand takes hours, and by then the picture has changed.
+
+**SKANDA puts them on one live globe.** It pulls dozens of open data feeds, normalises them on its own server, and draws them with the GPU so tens of thousands of objects stay smooth. Every layer says where its data comes from and whether it is **live, delayed, curated or estimated**, so you always know how far to trust what you see.
+
+### Who it helps
+
+| You are | SKANDA helps you |
+| --- | --- |
+| **An OSINT analyst or journalist** | Check a claim against ships, flights, quakes, cameras and imagery in one place, with every source cited |
+| **A disaster-response or civil-defence team** | Watch official warnings and earthquakes, draw your district and get alerted when something happens inside it |
+| **A maritime or logistics operator** | Follow vessels near ports and chokepoints, and replay the last 24 hours |
+| **A researcher or student** | Explore conflict, hazard and infrastructure data with an open API and your own AI model |
+| **A developer** | Build on 75+ documented HTTP endpoints and an MCP server instead of wiring each feed yourself |
+
+### How it works, in one line
+
+**Watch** what is happening now → **Remember** what happened → **Warn** you when it happens where you care → **Understand** it with AI on your own key.
+
+---
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/start-screen.jpg" alt="SKANDA start screen" /><br/><sub><b>Start screen.</b> The SKANDA emblem and full name while the feeds connect.</sub></td>
+    <td width="50%"><img src="docs/screenshots/india-layers.jpg" alt="India layer group" /><br/><sub><b>India group.</b> Official IMD and NDMA warnings and NCS earthquakes, keyless.</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/satellite-imagery.jpg" alt="Satellite imagery controls" /><br/><sub><b>Satellite imagery.</b> NASA GIBS daily composites with a product picker, 60-day date slider and opacity.</sub></td>
+    <td><img src="docs/screenshots/replay.jpg" alt="24h replay bar" /><br/><sub><b>24h replay.</b> Scrub back through recorded ship and aircraft positions.</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/draw-and-alerts.jpg" alt="Drawing tools" /><br/><sub><b>Draw an area.</b> Measure it, see what is inside, and turn it into an alert.</sub></td>
+    <td><img src="docs/screenshots/ai-assistant.jpg" alt="OI assistant" /><br/><sub><b>OI assistant.</b> Ask in plain words and it works the map for you, on your own AI key.</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/screenshots/api-docs.jpg" alt="Built-in API documentation" /><br/><sub><b>Built-in docs.</b> Every endpoint the dashboard uses is documented at <code>/docs</code> and open to you.</sub></td>
+  </tr>
+</table>
+
+<sub>Captured from the running app in a sandbox without internet map tiles or live feeds. The basemap here is a simple offline outline of countries, and layers that need live data (ships, aircraft, imagery tiles, replay history) are empty. On a normal deployment the full dark basemap and live data appear.</sub>
+
+---
+
+## Capabilities
+
+### Watch: live situational awareness
 
 | Domain | What you see | Sources (keyless unless noted) |
 | --- | --- | --- |
 | **Aviation** | Commercial, private, government and military aircraft | adsb.lol, OpenSky (optional key) |
-| **Maritime** | Live AIS ships with trails and type filters, ports, chokepoints | Digitraffic (Baltic), aisstream.io (key, ends 31 Dec 2026) |
-| **24h replay** | Ships and aircraft over the last 24 hours | Recorded by SKANDA |
-| **Satellite imagery** | Daily true colour with a 60-day date slider | NASA GIBS |
+| **Maritime** | Live AIS ships with trails and type filters, ports, chokepoints | Digitraffic (Baltic), aisstream.io (key) |
 | **Space** | Satellites in orbit, solar weather | CelesTrak, NOAA SWPC |
-| **Hazards** | Earthquakes, active fires, severe weather | USGS, NASA FIRMS, NASA EONET, GDACS |
-| **India** | IMD and NDMA warnings, NCS earthquakes, major ports | NDMA SACHET, National Center for Seismology |
-| **Conflict** | Live conflict events, curated conflict zones | GDELT; ACLED or UCDP with a free key |
-| **Alerts** | Draw an area, get Telegram or webhook alerts | Your Telegram bot (optional) |
+| **Satellite imagery** | Daily true colour with a 60-day date slider | NASA GIBS |
+| **Hazards** | Earthquakes, active fires, severe weather, wind and rain | USGS, NASA FIRMS, NASA EONET, GDACS, NOAA, RainViewer |
+| **Conflict** | Live conflict events, plus a hand-kept list of conflict zones (marked curated) | GDELT; ACLED or UCDP with a free key |
 | **Cameras** | 17,000+ public traffic and city cameras | Transport agencies worldwide |
-| **AI analysis** | Briefings and analysis with your own model | Gemini, Mistral, OpenAI and more (your key) |
-| **Cyber and OSINT** | CVEs, RECON toolkit, sanctions, wallet tracing | NVD, OpenSanctions, Shodan (optional) |
+| **Infrastructure** | Submarine cables, internet outages | Public cable maps, Cloudflare Radar (optional key) |
+| **News** | Live news streams and geolocated headlines | Public broadcasters and RSS |
 
-## Screenshots
+### Remember: 24-hour replay
 
-<p align="center">
-  <img src="docs/screenshots/skanda-splash.png" alt="SKANDA start screen with the emblem, wordmark and full name" width="49%" />
-  <img src="docs/screenshots/skanda-hud.png" alt="SKANDA interface with the layer rail, tools and status bar" width="49%" />
-</p>
-<p align="center"><sub>Start screen and interface. These were taken in a sandbox with no basemap or live feeds, so the globe is empty here.</sub></p>
+SKANDA records ship and aircraft snapshots every few minutes and lets you scrub back through the last 24 hours. Use it to see where a vessel was before it went dark, or how traffic moved around an incident. Recording runs on a schedule you control (`POST /api/history/record`).
+
+### Warn: area alerts
+
+Draw any area on the map and SKANDA watches it for you. When a new earthquake, fire, aircraft or ship appears inside, it sends you a message on **Telegram** or to any **webhook**. Duplicate alerts are suppressed, and the alert store can be swapped for your own.
+
+### Understand: AI on your own key
+
+**OI Assist**: talk to the map (press O). Ask in words, typed or spoken, and OI flies you there, switches the layers on, finds what is live (flights, military aircraft, ships, quakes, fires, weather, news, cameras, satellites), marks it on the globe in cyan with the area it searched, lists it in cards you can click through, reads the markets, opens panels and starts forecasts, all on your own model key.
+
+**OI Forecast**: a prediction engine inspired by the community-made [Pythia](https://github.com/jangles-byte/Pythia) and by [MiroFish](https://github.com/666ghj/MiroFish). From Pythia comes the idea of forecasting from the live world SKANDA already watches; from MiroFish, the method: cast the actors who shape an outcome and play them against each other in parallel simulated worlds. Ask a question and OI researches it from sources you can check (news, prices, prediction markets and the live feeds), runs the worlds, and has a report agent weigh the result against the crowd's price and a statistical baseline before it writes a calibrated forecast, every claim linked to its source. The whole run plays out on the globe as it happens.
+- **Your own data**: add files (CSV, JSON, Markdown, text, logs, web pages) or paste up to 100,000 characters. The world model reads it once; or have every actor read it in every period, and quote it. The extra input tokens are shown before you run, on your own key.
+- **Your own key**: OpenAI, Anthropic, Google Gemini, OpenRouter, Groq, DeepSeek, xAI, Mistral or Qwen. Kept in your browser, sent per request in a header, never stored on the server.
+- **REST API** under `/api/oi` with live Server-Sent Events, and an **MCP server** at `/api/mcp` so agents such as Hermes and Cursor can run predictions, steer them and read SKANDA intelligence. See the in-app docs at `/docs#oi`.
+
+### India coverage
+
+The **INDIA** group in the layer panel needs no keys:
+
+- **Warnings (IMD, NDMA):** current official CAP alerts from NDMA SACHET, the national gateway that IMD, state disaster authorities, CWC and INCOIS publish through. Alerts with an outline are drawn as areas coloured by severity. If the source page changes, the layer reports an error rather than showing old data as new.
+- **Earthquakes (NCS):** recent quakes from the National Center for Seismology, including small Indian events that global networks miss. If NCS can't be read, the layer switches to USGS (M2.5+) and says so.
+- **Indian ports:** 17 major and large private ports on the Maritime layer, marked curated, with nearby-ship counts where AIS covers them.
+
+APIs: `GET /api/india/alerts`, `GET /api/india/quakes?min_magnitude=0`.
+
+### Conflict events
+
+| Source | Needs | What it is |
+| --- | --- | --- |
+| ACLED | `ACLED_EMAIL`, `ACLED_PASSWORD` | Analyst-coded, weekly |
+| UCDP | `UCDP_API_TOKEN`, `UCDP_VERSION` | Candidate events, monthly |
+| GDELT | nothing | Machine-coded from news every 15 min; places approximate |
+
+ACLED is preferred, then UCDP, then GDELT. API: `GET /api/conflict-events?days=7&limit=1000&bbox=w,s,e,n`.
+
+### OSINT toolkit (RECON)
+
+- **Port Scanner** — TCP connect scan with service fingerprinting
+- **DNS Lookup** — Full record resolution (A, AAAA, MX, NS, TXT, CNAME)
+- **WHOIS** — Domain/IP registration data (auto-cross-checked against OFAC SDN)
+- **SSL/TLS Inspector** — Certificate chain analysis
+- **IP Intelligence** — Geolocation, ASN, threat reputation (auto-cross-checked against OFAC SDN)
+- **Vulnerability Scanner** — CVE lookup against NVD database
+- **Crypto Wallet Trace** — BTC + ETH lookup (balance, tx history, OFAC SDN sanctions flag)
+- **OFAC Sanctions Search** — query persons, organizations, vessels and aircraft against the US OFAC SDN list
+
+### Built for trust and speed
+
+- **Every source labelled** as live, delayed, curated or estimated, with attribution in each popup.
+- **GPU rendering** of every map object through WebGL, not the DOM.
+- **Caching, de-duplication and back-off** on every upstream feed, so free APIs are not hammered and a failed source never shows stale data as new.
+- **Keys stay yours.** Server keys live in your environment; AI keys stay in your browser.
 
 ---
 
@@ -74,21 +165,11 @@ docker compose up -d
 
 The image is a multi-stage `node:22-alpine` standalone build that runs as a non-root user. Live ships, alerts and replay need a long-running server like this one rather than serverless hosting. See [DOCKER.md](DOCKER.md) for volumes, cron jobs and ports.
 
-### Scripts
-
-| Command | What it does |
-| --- | --- |
-| `npm run dev` | Development server |
-| `npm run build && npm start` | Production build and server |
-| `npm test` | Unit tests (vitest) |
-| `npm run test:live` | Tests against the real upstream services |
-| `npx tsc --noEmit` | Type check |
-
 ---
 
 ## Configuration
 
-Everything is optional. Without any keys SKANDA still shows aircraft, Baltic ships, satellites, earthquakes, fires, weather, imagery, India warnings, GDELT conflict events, cameras and news. Keys unlock the rest. Server keys go in `.env` / `.env.local` (see [.env.example](.env.example)); AI keys are entered in the app and stay in the browser.
+Everything is optional. With no keys, SKANDA still shows aircraft, Baltic ships, satellites, earthquakes, fires, weather, imagery, India warnings, GDELT conflict events, cameras and news. Keys unlock the rest. Server keys go in `.env` / `.env.local` (see [.env.example](.env.example)). AI keys are entered in the app and stay in the browser.
 
 | Variable | Unlocks | Cost | Get it |
 | --- | --- | --- | --- |
@@ -108,159 +189,46 @@ Everything is optional. Without any keys SKANDA still shows aircraft, Baltic shi
 | `SCANNER_URL`, `SCANNER_KEY` | RECON scanner backend | Self-hosted | See `.env.example` |
 | `SKANDA_GEOCODER_URL` | Street-level place search | Self-hosted | [Photon](https://github.com/komoot/photon) |
 
-**Your own AI key (Mistral and others):** open the OI panel, pick an engine such as Mistral and paste your key. It stays in your browser and is sent only with your own requests. Get a Mistral key at [console.mistral.ai](https://console.mistral.ai).
+**Your own AI key:** open the OI panel, pick an engine such as Mistral and paste your key. Get a Mistral key at [console.mistral.ai](https://console.mistral.ai).
 
 ---
 
 ## Architecture
 
+```mermaid
+flowchart LR
+  subgraph Sources["Open data sources"]
+    A1[ADS-B and OpenSky]
+    A2[AIS: Digitraffic, aisstream]
+    A3[USGS, NCS, NDMA SACHET]
+    A4[NASA GIBS, FIRMS, EONET]
+    A5[GDELT, ACLED, UCDP]
+    A6[Cameras, news, RSS]
+  end
+  subgraph Server["SKANDA server (Next.js API routes)"]
+    N[Normalise and label]
+    C[Cache, de-duplicate, back off]
+    H[(24h history)]
+    AL[Area alert engine]
+  end
+  subgraph Client["Browser"]
+    M[MapLibre GL globe, WebGL]
+    P[Panels, layer controls]
+    OI[OI assistant, your AI key]
+  end
+  Sources --> N --> C --> M
+  C --> H --> M
+  C --> AL --> T[Telegram / webhook]
+  P --> M
+  OI --> M
+  C --> API[REST API and MCP server]
 ```
-┌─────────────────────────────────────────────────┐
-│                  SKANDA CLIENT                   │
-│  ┌──────────┐  ┌──────────┐  ┌───────────────┐ │
-│  │ MapLibre  │  │  HUD     │  │  RECON Toolkit│ │
-│  │  GL (GPU) │  │ Panels   │  │  Port Scan    │ │
-│  │  WebGL    │  │ Layers   │  │  DNS / WHOIS  │ │
-│  │  Render   │  │ Controls │  │  Vuln Scanner │ │
-│  └──────────┘  └──────────┘  └───────────────┘ │
-├─────────────────────────────────────────────────┤
-│               NEXT.JS API ROUTES                 │
-│  /api/flights         /api/earthquakes          │
-│  /api/cctv            /api/news                 │
-│  /api/fires           /api/maritime             │
-│  /api/gdelt           /api/satellites           │
-│  /api/weather         /api/scanner              │
-│  /api/sentinel        /api/telegram-feed        │
-│  /api/osint/*  (whois, dns, ip, cve, sanctions, │
-│                 crypto, sweep, threats, …)      │
-├─────────────────────────────────────────────────┤
-│              EXTERNAL DATA SOURCES               │
-│  OpenSky · USGS · NASA · NOAA · TfL · NVD      │
-│  GDACS · EONET · FIRMS · N2YO · RSS Feeds      │
-│  blockstream.info · Blockscout · OpenSanctions  │
-│  t.me public previews                            │
-└─────────────────────────────────────────────────┘
-```
 
----
+- **Server:** Next.js 16 API routes fetch each source, convert it to one shape, label it, cache it and expose it under `/api/*`. The same API serves the dashboard, your scripts and AI agents.
+- **Client:** a MapLibre GL globe draws every layer with the GPU. Panels and controls are React.
+- **Storage:** alert rules and replay snapshots are files on disk by default (`ALERTS_DATA_FILE`, `HISTORY_DIR`), behind an interface you can swap.
 
----
-
-## Features
-
-### Intelligence Layers
-- **16 toggleable data layers** with real-time entity counts
-- **GPU-accelerated rendering** — all map data rendered via WebGL, not DOM
-- **Progressive loading** — data fetched on-demand when layers are activated
-- **Viewport-aware** — only loads relevant data for the visible region
-
-### OI — a prediction engine (bring your own key)
-**OI Assist**: talk to the map (press O). Ask in words, typed or spoken, and OI flies you there, switches the layers on, finds what is live (flights, military aircraft, ships, quakes, fires, weather, news, cameras, satellites), marks it on the globe in cyan with the area it searched, lists it in cards you can click through, reads the markets, opens panels and starts forecasts, all on your own model key.
-
-**OI Forecast**: a prediction engine inspired by the community-made [Pythia](https://github.com/jangles-byte/Pythia) and by [MiroFish](https://github.com/666ghj/MiroFish). From Pythia comes the idea of forecasting from the live world SKANDA already watches; from MiroFish, the method: cast the actors who shape an outcome and play them against each other in parallel simulated worlds. Ask a question and OI researches it from sources you can check (news, prices, prediction markets and the live feeds), runs the worlds, and has a report agent weigh the result against the crowd's price and a statistical baseline before it writes a calibrated forecast, every claim linked to its source. The whole run plays out on the globe as it happens.
-- **Your own data**: add files (CSV, JSON, Markdown, text, logs, web pages) or paste up to 100,000 characters. The world model reads it once; or have every actor read it in every period, and quote it. The extra input tokens are shown before you run, on your own key.
-- **Your own key**: OpenAI, Anthropic, Google Gemini, OpenRouter, Groq, DeepSeek, xAI, Mistral or Qwen. Kept in your browser, sent per request in a header, never stored on the server.
-- **REST API** under `/api/oi` with live Server-Sent Events, and an **MCP server** at `/api/mcp` so agents such as Hermes and Cursor can run predictions, steer them and read SKANDA intelligence. See the in-app docs at `/docs#oi`.
-
-### Texas CCTV
-Public TxDOT ITS snapshots are integrated with the existing camera markers, preview grid and viewer. Use `/api/cctv?region=texas` for Texas only; global and Texas location queries include the same source. District inventories are cached independently, with stale data retained during outages. Availability varies by district and camera; these are refreshing JPEG snapshots, not video streams.
-
-Source: [TxDOT ITS](https://its.txdot.gov/its/District/DAL/cameras).
-
-Run `npm test` for offline checks or `RUN_LIVE_TESTS=1 npx vitest run src/app/api/cctv/texas.test.ts` to check the public Texas inventory.
-
-### RECON Toolkit
-- **Port Scanner** — TCP connect scan with service fingerprinting
-- **DNS Lookup** — Full record resolution (A, AAAA, MX, NS, TXT, CNAME)
-- **WHOIS** — Domain/IP registration data (auto-cross-checked against OFAC SDN)
-- **SSL/TLS Inspector** — Certificate chain analysis
-- **IP Intelligence** — Geolocation, ASN, threat reputation (auto-cross-checked against OFAC SDN)
-- **Vulnerability Scanner** — CVE lookup against NVD database
-- **Crypto Wallet Trace** — BTC + ETH lookup (balance, tx history, OFAC SDN sanctions flag)
-- **OFAC Sanctions Search** — query persons, organizations, vessels and aircraft against the US OFAC SDN list
-
-### Live Broadcast Network
-- **23 live 24/7 news streams** from global broadcasters
-- Click any news dot on the map to open the live stream
-- Feeds from NBC, CBS, ABC, Sky News, Al Jazeera, France 24, NHK, WION, and more
-
-### Telegram OSINT Layer
-- **Public-channel feed** scraped from the unauthenticated `t.me/s/<channel>` web preview — no Bot API token, no MTProto
-- Default curated set of 5 channels (EN + RU/UA war reporting), overridable via `SKANDA_TELEGRAM_CHANNELS`
-- Posts are geoparsed against a multilingual place dictionary (EN + Cyrillic + Arabic) and plotted on the map
-- Click any cyan dot to read the post and jump to the original on Telegram
-
-### Crypto Wallet Intelligence
-- **BTC** lookups via [blockstream.info](https://blockstream.info) (Esplora API, keyless)
-- **ETH** lookups via [Blockscout](https://github.com/blockscout/blockscout)'s public ETH instance (`eth.blockscout.com`, keyless)
-- Every lookup is cross-checked against the OFAC SDN sanctioned-address list (mirrored from [`0xB10C/ofac-sanctioned-digital-currency-addresses`](https://github.com/0xB10C/ofac-sanctioned-digital-currency-addresses))
-- Sanctioned wallets surface a red **SANCTIONED — OFAC SDN** badge in the RECON panel
-
-### OFAC SDN Cross-Check
-- Standalone `SANCTIONS` tab in the RECON toolkit — full-text search across persons, organisations, vessels and aircraft
-- WHOIS and IP-intel routes auto-cross-check registrant / ASN-owner names against the SDN list and surface an inline alert
-- Data sourced from [OpenSanctions](https://www.opensanctions.org) (CC-BY 4.0) — keyless, ~7 MB cached in-memory for 24h
-
-### Conflict Zone Monitoring
-- **15 conflict/tension zones** with severity-coded warning markers. The zones and their severity are a list kept by hand, not a live measurement, and each zone's popup says so
-- Active Wars: Ukraine, Gaza, Sudan, Myanmar, DRC, Yemen
-- High Tension: Syria, Lebanon, Sahel, Somalia, Red Sea
-- Elevated: Taiwan Strait, Korean DMZ, Iraq, Ethiopia
-- Each zone lists the current world-news headlines that mention it, with their outlet and link. Headlines are not plotted as points: a story names a place, not where something happened. For geocoded events, turn on the GDELT Events layer
-
-### Performance Optimized
-- **75% reduction in edge requests** vs initial release
-- Aggressive polling relaxation (15-30 min intervals for stable data)
-- Static data served from memory (zero external API calls for news feeds)
-- `layerFetchedRef` prevents duplicate API requests
-
----
-
-### Live conflict events
-
-**Conflict Events** (under Threats) shows recent conflict events from one source, labelled on the map:
-
-| Source | Needs | What it is |
-| --- | --- | --- |
-| ACLED | `ACLED_EMAIL`, `ACLED_PASSWORD` | Analyst-coded, weekly |
-| UCDP | `UCDP_API_TOKEN`, `UCDP_VERSION` | Candidate events, monthly |
-| GDELT | nothing | Machine-coded from news every 15 min; places approximate |
-
-ACLED is preferred, then UCDP, then GDELT. **Conflict Zones** is a separate, hand-kept list and is marked as curated. API: `GET /api/conflict-events?days=7&limit=1000&bbox=w,s,e,n`.
-
-### India coverage
-
-The **INDIA** group in the layer panel needs no keys:
-
-- **Warnings (IMD, NDMA):** current official CAP alerts from NDMA SACHET, the national gateway that IMD, state disaster authorities, CWC and INCOIS publish through. Alerts with an outline are drawn as areas coloured by severity. SACHET has no formal API, so SKANDA reads its public alert list. If that page changes, the layer reports an error rather than showing old data as new.
-- **Earthquakes (NCS):** recent quakes from the National Center for Seismology's public table, which includes small Indian events that global networks miss. If the table can't be read, the layer switches to USGS (M2.5+ only) and says so.
-- **Indian ports:** 17 major and large private ports are on the Maritime ports layer, marked curated, with live nearby-ship counts where AIS covers them.
-
-Not included: Indian traffic cameras. I found no public camera feed that allows reuse, so none were added. Live AIS around India also needs a source beyond the free Baltic feed (see Live ships).
-
-APIs: `GET /api/india/alerts`, `GET /api/india/quakes?min_magnitude=0`.
-
-### Bring your own AI key (Mistral and others)
-
-Every AI feature (OI Assist, OI Forecast, and the `/api/ai` overview, analysis and
-briefing) works with a key you supply for Mistral, OpenAI, Anthropic, Google,
-OpenRouter, Groq, DeepSeek, xAI or Qwen. Choose the engine and paste the key in
-OI's model picker. The key stays in your browser and is sent with each request
-(`X-OI-Provider`, `X-OI-Key`, optional `X-OI-Model`); the server never stores it.
-Without one, `/api/ai` uses the server's Gemini keys, or a built-in heuristic.
-
-### Satellite imagery
-
-The **Satellite Imagery** layer (under Space) draws a NASA GIBS daily true-colour
-composite under the map labels, with a product picker (MODIS Terra/Aqua, VIIRS
-Suomi NPP/NOAA-20, and an experimental Sentinel-2 HLS layer), a date slider over
-the last 60 days and an opacity control. No key is needed. These are daily
-composites, not live imagery, and they are separate from the orbit-tracking
-satellites layer.
-
----
-
-## Tech stack
+### Tech stack
 
 | Layer | Technology |
 | --- | --- |
@@ -272,15 +240,52 @@ satellites layer.
 | Icons | Lucide |
 | Deployment | Docker, or any Node 22 host |
 
+---
+
 ## Keyboard shortcuts
 
 | Key | Action |
 | --- | --- |
-| `F` | Toggle flight layers |
-| `E` | Toggle earthquakes |
-| `S` | Toggle satellites |
-| `D` | Toggle day/night |
+| `O` | Open the OI assistant |
+| `L` | Show or hide the layer panel |
+| `S` | Search places |
+| `R` | Reset the view |
+| `G` | Switch between 3D globe and 2D map |
+| `M` | Markets panel |
+| `I` | RECON toolkit |
+| `F` | Full screen |
 | `Esc` | Close panels |
+
+---
+
+## Development
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Development server |
+| `npm run build && npm start` | Production build and server |
+| `npm test` | Unit tests (Vitest, 2,000+ tests) |
+| `npm run test:live` | Tests against the real upstream services |
+| `npx tsc --noEmit` | Type check |
+
+Every pull request is type-checked and tested in CI.
+
+---
+
+## Roadmap
+
+- [x] Live AIS ships with trails and type filters
+- [x] NASA GIBS satellite imagery with a date slider
+- [x] Area alerts to Telegram and webhooks
+- [x] 24-hour replay of ships and aircraft
+- [x] Live conflict events (GDELT, ACLED, UCDP)
+- [x] India coverage: official warnings, NCS earthquakes, ports
+- [x] Every AI feature on your own key (Mistral and others)
+- [ ] A worldwide free AIS source to replace aisstream.io after 31 December 2026
+- [ ] Live ship coverage around Indian waters
+- [ ] Indian public cameras, where a reusable feed exists
+- [ ] Database-backed alerts and history for multi-instance deployments
+- [ ] Hosted public demo
 
 ---
 
@@ -314,6 +319,6 @@ The SKANDA emblem, app icons, banner and brand board are in [`public/brand/`](pu
 
 Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md) first. Report security issues privately as described in [SECURITY.md](SECURITY.md).
 
-## License and credits
+## License
 
 SKANDA is created and maintained by **Shreyash** ([@shreyashsinghegi2-oss](https://github.com/shreyashsinghegi2-oss)) and released under the MIT License. See [LICENSE](LICENSE).
