@@ -91,6 +91,7 @@ const LAYER_GROUPS: LayerGroupDef[] = [
       { key: 'ship_pleasure', label: 'Pleasure & Sailing', dataKey: '', parent: 'maritime' },
       { key: 'ship_other', label: 'Other / Unknown', dataKey: '', parent: 'maritime' },
       { key: 'sdk_sea', label: 'Maritime Lines', dataKey: 'sdk_entities' },
+      { key: 'replay', label: '24h Replay', description: 'Recorded ship & aircraft snapshots', dataKey: '' },
     ],
   },
   {

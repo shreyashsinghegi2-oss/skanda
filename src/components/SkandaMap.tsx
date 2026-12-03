@@ -49,6 +49,7 @@ interface SatelliteRow {
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { CATEGORY_COLORS, escapeHtml, visibleCategories } from '@/lib/ais/status';
 import ImageryBar from '@/components/ImageryBar';
+import ReplayBar from '@/components/ReplayBar';
 
 /**
  * Layers with their own click handlers. The satellite pick and the transit
@@ -3611,8 +3612,9 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
         />
       )}
       {mapReady && <MapControls mapRef={mapRef} onInteract={onFollowInterrupt} />}
-      {mapReady && (activeLayers.wind || activeLayers.rain || activeLayers.imagery) && (
+      {mapReady && (activeLayers.wind || activeLayers.rain || activeLayers.imagery || activeLayers.replay) && (
         <div className={DOCK}>
+          {activeLayers.replay && <ReplayBar mapRef={mapRef} mapStyle={mapStyle} onOff={() => onLayerOff?.('replay')} />}
           {activeLayers.imagery && <ImageryBar mapRef={mapRef} mapStyle={mapStyle} onOff={() => onLayerOff?.('imagery')} />}
           {activeLayers.wind && <WindBar mapRef={mapRef} controls={!!activeLayers.wind_controls} particles={!!activeLayers.wind_particles} onOff={() => onLayerOff?.('wind')} />}
           {activeLayers.rain && <RainBar mapRef={mapRef} mapStyle={mapStyle} controls={!!activeLayers.rain_controls} onOff={() => onLayerOff?.('rain')} />}

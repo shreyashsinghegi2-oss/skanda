@@ -571,6 +571,8 @@ export default function Dashboard() {
     rain: false,
     /* NASA GIBS daily satellite imagery under the labels — see ImageryBar. */
     imagery: false,
+    /* Replays recorded ship/aircraft snapshots — see ReplayBar. */
+    replay: false,
     /* Their time boxes at the bottom left — see WindBar and RainBar. On, so
        turning the layer on brings its controls; off, the layer shows now. */
     wind_controls: true,
