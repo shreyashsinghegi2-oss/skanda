@@ -35,13 +35,18 @@ import { httpJson } from '@/lib/httpJson';
 /** The geocoder's address, e.g. `http://geocoder.internal:2322`; empty turns lookups off. */
 const baseUrl = () => (process.env.SKANDA_GEOCODER_URL || '').trim().replace(/\/+$/, '');
 
-/** Where a copy without a geocoder searches instead: the deployment that runs osirisai.live. */
-export const DEFAULT_SHARED_SEARCH = 'https://osirisai.live/api/geosearch/shared';
+/**
+ * The upstream OSIRIS deployment's shared search. SKANDA no longer asks it by
+ * default: that would send every reader's search text to a third party. Set
+ * SHARED_SEARCH_URL to this (or another SKANDA/OSIRIS /api/geosearch/shared)
+ * to opt in; unset, search uses the built-in town list and Wikipedia/Wikidata.
+ */
+export const UPSTREAM_SHARED_SEARCH = 'https://osirisai.live/api/geosearch/shared';
 
-/** The shared search to ask; empty when SHARED_SEARCH_URL is `off`. Unset or blank means the default. */
+/** The shared search to ask; empty (off) unless SHARED_SEARCH_URL names one. */
 const sharedUrl = () => {
   const set = (process.env.SHARED_SEARCH_URL || '').trim();
-  return set.toLowerCase() === 'off' ? '' : set || DEFAULT_SHARED_SEARCH;
+  return set.toLowerCase() === 'off' ? '' : set;
 };
 
 /** Places do not move. */
