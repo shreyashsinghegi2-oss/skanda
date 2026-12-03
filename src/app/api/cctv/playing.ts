@@ -8,7 +8,7 @@ import type { CctvCamera } from './types';
  * playlist is a few hundred bytes; `atOnce` of them are asked for at a time.
  */
 
-const UA = 'OSIRIS/5.0 (+https://osirisai.live)';
+const UA = 'SKANDA/5.0 (+https://github.com/shreyashsinghegi2-oss/skanda)';
 
 async function plays(url: string): Promise<boolean> {
   try {

@@ -26,7 +26,7 @@ import { fileURLToPath } from 'node:url';
 
 const BASE = 'https://www.mdottraffic.com';
 const OUT = fileURLToPath(new URL('../src/app/api/cctv/mississippi.generated.ts', import.meta.url));
-const UA = 'OSIRIS/5.0 (+https://osirisai.live)';
+const UA = 'SKANDA/5.0 (+https://github.com/shreyashsinghegi2-oss/skanda)';
 const TIMEOUT_MS = 20_000;
 const CONCURRENCY = 4;
 /** Mississippi, padded; a site outside it is mis-geocoded. */
@@ -145,7 +145,7 @@ async function main() {
   writeFileSync(OUT, `import type { CctvCamera } from './types';
 
 /**
- * OSIRIS — Mississippi DOT (MDOTtraffic) cameras (GENERATED).
+ * SKANDA — Mississippi DOT (MDOTtraffic) cameras (GENERATED).
  *
  * Written by tools/generate-mississippi-catalogue.mjs from mdottraffic.com — do
  * not edit by hand. One camera per site; each stream_url leads to that

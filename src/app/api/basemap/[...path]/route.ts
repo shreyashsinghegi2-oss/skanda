@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import style from '@/lib/basemap/dark-matter.json';
 
 /**
- * OSIRIS — the basemap: CARTO's Dark Matter style over the Protomaps
+ * SKANDA — the basemap: CARTO's Dark Matter style over the Protomaps
  * OpenStreetMap world map, from our own tile server (Martin), kept on a
  * private network. Cloudflare caches what this route answers.
  *

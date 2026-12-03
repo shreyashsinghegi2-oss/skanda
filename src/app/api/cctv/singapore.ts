@@ -1,7 +1,7 @@
 import type { CctvCamera } from './types';
 
 /**
- * OSIRIS — Singapore traffic cameras (Land Transport Authority, via data.gov.sg)
+ * SKANDA — Singapore traffic cameras (Land Transport Authority, via data.gov.sg)
  *
  * One keyless JSON list gives every camera's position and the link to its
  * latest picture on images.data.gov.sg. It carried about 90 cameras until
@@ -23,7 +23,7 @@ import type { CctvCamera } from './types';
  * (https://data.gov.sg/open-data-licence).
  */
 
-const UA = 'OSIRIS/5.0 (+https://osirisai.live)';
+const UA = 'SKANDA/5.0 (+https://github.com/shreyashsinghegi2-oss/skanda)';
 export const TRAFFIC_IMAGES_URL = 'https://api.data.gov.sg/v1/transport/traffic-images';
 /** The only place a picture link may point. */
 const IMAGE_ORIGIN = 'https://images.data.gov.sg';
@@ -146,7 +146,7 @@ async function currentLinks(): Promise<Map<string, string>> {
       return lookup.frames;
     })
     .catch(err => {
-      console.warn('[OSIRIS] Singapore picture lookup failed:', err instanceof Error ? err.message : err);
+      console.warn('[SKANDA] Singapore picture lookup failed:', err instanceof Error ? err.message : err);
       const kept = lookup && Date.now() - lookup.at < STALE_MS ? lookup.frames : new Map<string, string>();
       lookup = { at: Date.now(), frames: kept };
       return kept;

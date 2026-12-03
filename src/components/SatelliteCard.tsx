@@ -9,7 +9,7 @@ import SatelliteModel from '@/components/SatelliteModel';
 import { colorSafe, compass, Field, PictureToggle, type Picture } from '@/components/CardBits';
 
 /**
- * OSIRIS — selected satellite readout
+ * SKANDA — selected satellite readout
  *
  * Satellites are the one layer drawn off the surface, and that broke the popup
  * they used to get. A MapLibre popup can only be anchored to a ground
