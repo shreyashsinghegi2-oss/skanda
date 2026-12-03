@@ -574,17 +574,10 @@ mcp_servers:
   skanda:
     url: "${origin}/api/mcp"
     headers:
-      X-OI-Provider: "anthropic"
-      X-OI-Key: "sk-ant-..."
-      X-OI-Model: "claude-haiku-4-5-20251001"
+      X-OI-Provider: "mistral"
+      X-OI-Key: "your-mistral-key"
+      X-OI-Model: "mistral-small-latest"
     timeout: 300`,
-                },
-                {
-                  label: 'Claude Code',
-                  lang: 'bash',
-                  code: `claude mcp add --transport http skanda ${origin}/api/mcp \\
-  --header "X-OI-Provider: openai" \\
-  --header "X-OI-Key: $OPENAI_API_KEY"`,
                 },
                 {
                   label: 'Cursor / JSON',

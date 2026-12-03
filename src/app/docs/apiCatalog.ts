@@ -770,7 +770,7 @@ export const API_GROUPS: ApiGroup[] = [
       {
         path: '/api/mcp',
         method: 'POST',
-        summary: 'OI and live SKANDA intelligence as an MCP server (Streamable HTTP, stateless) for agents such as Hermes, Claude and Cursor.',
+        summary: 'OI and live SKANDA intelligence as an MCP server (Streamable HTTP, stateless) for agents such as Hermes and Cursor.',
         returns: ['jsonrpc', 'id', 'result'],
         headers: { Accept: 'application/json, text/event-stream', 'X-OI-Provider': 'openai', 'X-OI-Key': '$YOUR_MODEL_KEY' },
         notes: 'Tools: `oi_predict`, `oi_get_run`, `oi_ask`, `oi_inject`, `oi_cancel`, `oi_info`, and the free `skanda_world_brief`, `skanda_markets` and `skanda_trending`, which need no key. A call that waits on a forecast streams progress notifications when the client accepts SSE. Protocol versions 2025-06-18, 2025-03-26 and 2024-11-05.',
