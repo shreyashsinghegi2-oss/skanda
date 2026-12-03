@@ -165,6 +165,14 @@ Snapshots go to `HISTORY_DIR` (default `./data/history`, one file per hour, kept
 for 24 hours; roughly 1–3 MB per hour per layer at a few thousand objects).
 The **24h Replay** layer (under Maritime) plays them back for ships or aircraft.
 
+### Live conflict events
+
+The **Conflict Events** layer (under Threats) works with no key, using GDELT.
+To use analyst-coded data instead, set `ACLED_EMAIL` and `ACLED_PASSWORD`
+(free myACLED account), or `UCDP_API_TOKEN` and `UCDP_VERSION` (free UCDP
+token). ACLED is preferred, then UCDP, then GDELT. The layer's status line
+names the source in use and whether a preferred one was unavailable.
+
 ### Optional keys (reserved / for higher rate limits)
 
 These are documented for completeness and forward-compatibility. The current

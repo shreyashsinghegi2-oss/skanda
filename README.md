@@ -282,6 +282,18 @@ feeds and globe; no MiroFish code is used.
 
 ---
 
+## Live conflict events
+
+**Conflict Events** (under Threats) shows recent conflict events from one source, labelled on the map:
+
+| Source | Needs | What it is |
+| --- | --- | --- |
+| ACLED | `ACLED_EMAIL`, `ACLED_PASSWORD` | Analyst-coded, weekly |
+| UCDP | `UCDP_API_TOKEN`, `UCDP_VERSION` | Candidate events, monthly |
+| GDELT | nothing | Machine-coded from news every 15 min; places approximate |
+
+ACLED is preferred, then UCDP, then GDELT. **Conflict Zones** is a separate, hand-kept list and is marked as curated. API: `GET /api/conflict-events?days=7&limit=1000&bbox=w,s,e,n`.
+
 ## Bring your own AI key (Mistral and others)
 
 Every AI feature (OI Assist, OI Forecast, and the `/api/ai` overview, analysis and

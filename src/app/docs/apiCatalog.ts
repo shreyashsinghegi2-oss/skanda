@@ -217,6 +217,13 @@ export const API_GROUPS: ApiGroup[] = [
         returns: ['events', 'total', 'source', 'timestamp'],
       },
       {
+        path: '/api/conflict-events',
+        method: 'GET',
+        summary: 'Recent conflict events from ACLED or UCDP when keyed, otherwise keyless GDELT.',
+        returns: ['events', 'total', 'source', 'label', 'note', 'attribution', 'fetched_at', 'fallback_from', 'sources'],
+        notes: '`days` (1–30, default 7), `limit` (1–3000, default 1000), optional `bbox=w,s,e,n`. `source` names the dataset that answered and `fallback_from` any preferred one that failed. 503 with `error` when none answers.',
+      },
+      {
         path: '/api/country-risk',
         method: 'GET',
         summary: 'Per-country risk scoring alongside market session state.',
