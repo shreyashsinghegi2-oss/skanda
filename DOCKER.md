@@ -152,6 +152,19 @@ curl -fsS -X POST -H "Authorization: Bearer $ALERTS_ADMIN_TOKEN" http://localhos
 
 Webhooks must be `https` and may not point at private or internal addresses.
 
+### 24-hour replay
+
+`POST /api/history/record` takes one ship and one aircraft snapshot. It needs the
+same `ALERTS_ADMIN_TOKEN`. Schedule it every 5 minutes next to the alert check:
+
+```bash
+curl -fsS -X POST -H "Authorization: Bearer $ALERTS_ADMIN_TOKEN" http://localhost:3000/api/history/record
+```
+
+Snapshots go to `HISTORY_DIR` (default `./data/history`, one file per hour, kept
+for 24 hours; roughly 1–3 MB per hour per layer at a few thousand objects).
+The **24h Replay** layer (under Maritime) plays them back for ships or aircraft.
+
 ### Optional keys (reserved / for higher rate limits)
 
 These are documented for completeness and forward-compatibility. The current
