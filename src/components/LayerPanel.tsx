@@ -142,9 +142,10 @@ const LAYER_GROUPS: LayerGroupDef[] = [
     icon: AlertTriangle,
     layers: [
       { key: 'infrastructure', label: 'Nuclear Facilities', dataKey: 'infrastructure' },
-      { key: 'global_incidents', label: 'Global Incidents', dataKey: 'gdelt' },
+      { key: 'conflict_zones', label: 'Conflict Zones', description: 'Curated · kept by hand, not live', dataKey: '' },
+      { key: 'global_incidents', label: 'Global Incidents', description: 'Live · GDELT news, place approximate', dataKey: 'gdelt' },
       { key: 'alert_pins', label: 'Live Alert Pins', dataKey: 'alert_pins' },
-      { key: 'gdelt_events', label: 'GDELT Events', dataKey: 'gdelt_events' },
+      { key: 'gdelt_events', label: 'GDELT Events', description: 'Live · GDELT 15-min export, machine-coded', dataKey: 'gdelt_events' },
     ],
   },
   {
