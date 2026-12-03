@@ -95,7 +95,7 @@ reads.
 3. SKANDA appears on the dashboard with its icon, reachable on host port
    `3000` (or whatever `SKANDA_PORT` you set in `.env`).
 
-The app icon is the gold Eye-of-Horus mark in
+The app icon is the SKANDA emblem in
 `public/casaos-icon.png` (512×512 PNG), referenced by the `icon:` URL in the
 metadata.
 
@@ -116,7 +116,7 @@ Copy `.env.template` to `.env` and fill in only what you need.
 | Variable | Purpose | Required for |
 |----------|---------|--------------|
 | `SCANNER_URL` | RECON scanner backend base URL (e.g. `http://scanner:7700`) | RECON toolkit (quick/ssl/headers/rdns/subdomains/tech/whois/geoloc/vuln) |
-| `SCANNER_KEY` | Shared secret; **must equal the backend's `OSIRIS_KEY`** | RECON toolkit |
+| `SCANNER_KEY` | Shared secret; **must equal the key set on the scanner backend** | RECON toolkit |
 
 Without `SCANNER_URL`/`SCANNER_KEY` the RECON endpoints return `503` and the
 rest of SKANDA works normally. Generate a key with `openssl rand -hex 32`.

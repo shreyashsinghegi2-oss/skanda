@@ -7,7 +7,7 @@ let ipN = 0;
 const ctx = (over: Partial<McpContext> = {}): McpContext => ({
   creds: { provider: 'openai', key: 'sk-test-0123456789', model: 'gpt-5-mini' },
   ip: `192.0.2.${++ipN}`,
-  origin: 'https://osirisai.live',
+  origin: 'https://skanda.example',
   signal: new AbortController().signal,
   maxWaitSeconds: 20,
   deps: { chat: createDemoChat() },
@@ -56,7 +56,7 @@ describe('the tools', () => {
     const result = r?.result as { content: { text: string }[]; structuredContent: Record<string, unknown>; isError?: boolean };
     expect(result.isError).toBeUndefined();
     expect(result.structuredContent).toMatchObject({ status: 'done', depth: 'quick' });
-    expect(result.content[0].text).toMatch(/Watch it on the globe: https:\/\/osirisai\.live\/\?oi=/);
+    expect(result.content[0].text).toMatch(/Watch it on the globe: https:\/\/skanda\.example\/\?oi=/);
     expect(typeof result.structuredContent.run_token).toBe('string');
     expect(progress[0]).toMatch(/^Run [0-9a-f-]{36} started/);
     // Progress follows the simulated clock, period by period.

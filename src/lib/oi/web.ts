@@ -44,7 +44,7 @@ export interface WebDeps {
   gdeltGapMs: number;
 }
 
-const UA = 'Mozilla/5.0 (compatible; SKANDA-OI/1.0; +https://osirisai.live/docs#oi)';
+const UA = 'Mozilla/5.0 (compatible; SKANDA-OI/1.0; +https://github.com/shreyashsinghegi2-oss/skanda)';
 
 /* ───────────────────────────── GDELT ───────────────────────────── */
 

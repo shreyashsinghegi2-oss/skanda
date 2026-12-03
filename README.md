@@ -317,5 +317,3 @@ Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code
 ## License and credits
 
 SKANDA is created and maintained by **Shreyash** ([@shreyashsinghegi2-oss](https://github.com/shreyashsinghegi2-oss)) and released under the MIT License. See [LICENSE](LICENSE).
-
-SKANDA began as a fork of [OSIRIS](https://github.com/simplifaisoul/osiris) by simplifaisoul (MIT). The original copyright notice is kept in [LICENSE](LICENSE). Some camera relays still use servers run by that project; see `.env.example`.

@@ -69,3 +69,8 @@ scanner_backend_backup.js
 
 # Alert rules and other local state
 /data/
+
+# Build output that should never be committed
+__pycache__/
+*.pyc
+intel/node_modules/

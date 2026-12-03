@@ -142,7 +142,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ path: st
   }
   if (kind && SPRITE.test(kind) && rest.length === 0) {
     const [, retina, ext] = SPRITE.exec(kind)!;
-    return relay(`${server}/sprite/osiris${retina ?? ''}.${ext}`, ext === 'png' ? 'image/png' : 'application/json', MONTH);
+    return relay(`${server}/sprite/skanda${retina ?? ''}.${ext}`, ext === 'png' ? 'image/png' : 'application/json', MONTH);
   }
   return notFound();
 }
