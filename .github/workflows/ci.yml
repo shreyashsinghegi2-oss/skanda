@@ -30,6 +30,9 @@ jobs:
 
       - run: npm ci
 
+      # The intel service has its own dependencies; its tests need them.
+      - run: npm ci --prefix intel
+
       - name: Type-check
         run: npx tsc --noEmit
 
