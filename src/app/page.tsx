@@ -383,10 +383,15 @@ export default function Dashboard() {
   /* What Live Transit can see right now, for its row in the layer panel. */
   const [transitStatus, setTransitStatus] = useState<TransitStatus | null>(null);
   const maritimeStatus = maritimeStatusLine(data.maritime_feed, data.maritime_ships?.length, data.maritime_ships_total);
+  const conflictFeed = data.conflict_events_feed as { label?: string; note?: string; fallback_from?: string[] } | undefined;
+  const conflictStatus = conflictFeed?.label
+    ? `${conflictFeed.label} · ${conflictFeed.note ?? ''}${conflictFeed.fallback_from?.length ? ` (${conflictFeed.fallback_from.join(', ').toUpperCase()} unavailable)` : ''}`
+    : undefined;
   const layerLiveStatus = useMemo(() => ({
     ...(transitStatus ? { transit: transitStatus.text } : {}),
     maritime: maritimeStatus,
-  }), [transitStatus, maritimeStatus]);
+    ...(conflictStatus ? { conflict_events: conflictStatus } : {}),
+  }), [transitStatus, maritimeStatus, conflictStatus]);
   const [mapCenter, setMapCenter] = useState<{ lat: number; lng: number; bounds?: { west: number; south: number; east: number; north: number } } | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [mobilePanel, setMobilePanel] = useState<'layers'|'markets'|'intel'|'search'|'recon'|'remote'|'oi'|null>(null);
@@ -585,6 +590,7 @@ export default function Dashboard() {
     cyber_attacks: false,
     gdelt_events: false,
     conflict_zones: true,
+    conflict_events: false,
     cf_outages: false,
     cf_attacks: false,
   });
@@ -1273,6 +1279,14 @@ export default function Dashboard() {
     // GDELT 2.0 geocoded events
     if ((activeLayers as any).gdelt_events) {
       loadLayerOnce('gdelt_events', '/api/gdelt-events?limit=600', d => ({ gdelt_events: d.events }));
+    }
+
+    // Live conflict events: ACLED or UCDP when keyed, else GDELT
+    if (activeLayers.conflict_events) {
+      loadLayerOnce('conflict_events', '/api/conflict-events?limit=1500', d => ({
+        conflict_events: d.events,
+        conflict_events_feed: { source: d.source, label: d.label, note: d.note, attribution: d.attribution, fallback_from: d.fallback_from },
+      }));
     }
 
     // Cloudflare Radar — one request backs both layers

@@ -59,7 +59,7 @@ import ReplayBar from '@/components/ReplayBar';
 const CLICKABLE_LAYERS: ReadonlySet<string> = new Set(['conflict-icons','cctv-dots','eq-circles','fires-heat',
   'gdelt-dots','weather-dots','infra-dots','maritime-dots','choke-dots','news-dots',
   'balloon-dots','rad-dots','ship-dots','sweep-device-dots','scan-targets-dots',
-  'sdk-sea','sdk-air','sdk-intel','malware-dots','cyber-heads','gdelt-events-dots',
+  'sdk-sea','sdk-air','sdk-intel','malware-dots','cyber-heads','gdelt-events-dots','conflict-event-dots',
   'cf-outage-dots','cf-attack-dots','flight-dots','military-dots','jet-dots','private-dots','alert-pin-dots',
   'transit-coverage-dots','fl-commercial','fl-private','fl-jets','fl-military','sel-ac-icon']);
 
@@ -103,6 +103,13 @@ const SAT_FLIGHT_MIN_ZOOM = 3;
 const SAT_FLIGHT_MAX_ZOOM = 4.5;
 /** A first live fix later than this leaves the camera alone: the operator may have moved on. */
 const SAT_FLIGHT_REDIRECT_MS = 3000;
+
+/** /api/conflict-events rows and feed label, as the page stores them. */
+interface ConflictEventWire {
+  lat: number; lng: number; kind: string; place: string; country: string; actors: string;
+  date: string; fatalities: number | null; source: string; url?: string;
+}
+interface ConflictFeedWire { label: string; note: string; attribution: string }
 
 interface SkandaMapProps {
   data: any;
@@ -562,7 +569,7 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
       createDot(map, 'dot-fire', isGhost ? phantomPurple : '#E65100', 10);
       createDot(map, 'dot-cctv', cameraColor, 10);
 
-      const sources = ['flights','military','jets','private-fl','satellites','earthquakes','gdelt','day-night','cctv','fires','weather','infrastructure','maritime','maritime-choke','maritime-ships','maritime-trails','live-news','conflict-zones', 'war-alerts-targets', 'war-alerts-lines', 'balloons', 'radiation', 'ip-sweep-devices', 'ip-sweep-pulse', 'ip-sweep-connections', 'scan-targets', 'sdk-entities', 'sdk-links', 'malware-nodes', 'malware-new', 'cyber-heads', 'gdelt-events', 'cf-outages', 'cf-attacks', 'alert-pins', 'cctv-picked'];
+      const sources = ['flights','military','jets','private-fl','satellites','earthquakes','gdelt','day-night','cctv','fires','weather','infrastructure','maritime','maritime-choke','maritime-ships','maritime-trails','live-news','conflict-zones', 'war-alerts-targets', 'war-alerts-lines', 'balloons', 'radiation', 'ip-sweep-devices', 'ip-sweep-pulse', 'ip-sweep-connections', 'scan-targets', 'sdk-entities', 'sdk-links', 'malware-nodes', 'malware-new', 'cyber-heads', 'gdelt-events', 'conflict-events', 'cf-outages', 'cf-attacks', 'alert-pins', 'cctv-picked'];
       sources.forEach(s => map.addSource(s, { type: 'geojson', data: EMPTY_FC }));
 
       // ── FLIGHT ROUTE VISUALIZATION SOURCES & LAYERS ──
@@ -730,6 +737,17 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
         'circle-stroke-width': 1,
         'circle-stroke-color': '#000000',
         'circle-stroke-opacity': 0.6,
+      }});
+
+      /* ── Live conflict events (ACLED, UCDP or GDELT): sized by reported
+         deaths where the source counts them, coloured by source. ── */
+      map.addLayer({ id: 'conflict-event-dots', type: 'circle', source: 'conflict-events', paint: {
+        'circle-radius': ['interpolate',['linear'],['coalesce',['get','fatalities'],0], 0,3.5, 5,5, 25,8, 100,12],
+        'circle-color': ['match',['get','source'], 'acled','#FF5252', 'ucdp','#FF9100', '#FFD740'],
+        'circle-opacity': 0.8,
+        'circle-stroke-width': 1,
+        'circle-stroke-color': '#000000',
+        'circle-stroke-opacity': 0.7,
       }});
 
       /* ── Cloudflare Radar — internet outages (country-scoped) ── */
@@ -1375,6 +1393,29 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
       </div>`);
     });
 
+    // ── Live conflict event ──
+    map.on('click', 'conflict-event-dots', e => {
+      if (!e.features?.length) return;
+      const p = e.features[0].properties as any;
+      const coords = (e.features[0].geometry as any).coordinates;
+      const accent = p.source === 'acled' ? '#FF5252' : p.source === 'ucdp' ? '#FF9100' : '#FFD740';
+      const src = urlSafe(p.url);
+      const deaths = p.fatalities === null || p.fatalities === undefined || p.fatalities === '' ? '—' : htmlEsc(p.fatalities);
+      popup(coords, `
+      <div style="${pStyle}border:1px solid ${accent}66;min-width:240px;">
+        <div style="color:${accent};font-size:10px;font-weight:700;letter-spacing:0.15em;margin-bottom:8px;">${htmlEsc(p.kind)}</div>
+        <div style="color:#E8E6E0;font-size:12px;font-weight:700;margin-bottom:8px;">${htmlEsc(p.place || p.country || 'Event')}</div>
+        <div style="display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:10px;color:#9B978E;">
+          ${p.actors ? `<span style="opacity:0.6;">Actors</span><span style="color:#E8E6E0;">${htmlEsc(p.actors)}</span>` : ''}
+          <span style="opacity:0.6;">Deaths</span><span style="color:#E8E6E0;">${deaths}</span>
+          <span style="opacity:0.6;">Country</span><span style="color:#E8E6E0;">${htmlEsc(p.country || '—')}</span>
+          <span style="opacity:0.6;">Date</span><span style="color:#E8E6E0;">${htmlEsc(String(p.date).slice(0, 16).replace('T', ' '))}</span>
+        </div>
+        <div style="margin-top:8px;font-size:9px;color:#5C5A54;line-height:1.4;">${htmlEsc(p.note || '')}</div>
+        ${src !== '#' ? `<a href="${src}" target="_blank" rel="noopener noreferrer" style="${linkStyle}color:${accent};border:1px solid ${accent}66;background:${accent}1a;">SOURCE ARTICLE</a>` : ''}
+      </div>`);
+    });
+
     // ── Cloudflare Radar: internet outage ──
     map.on('click', 'cf-outage-dots', e => {
       if (!e.features?.length) return;
@@ -1553,7 +1594,7 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
     });
 
     // ── Generic hover for clickables ──
-    ['conflict-icons','cctv-dots','eq-circles','fires-heat','gdelt-dots','weather-dots','infra-dots','maritime-dots','choke-dots','news-dots','balloon-dots','rad-dots','ship-dots','sweep-device-dots','scan-targets-dots','sdk-sea','sdk-sea-glow','sdk-sea-atmo','sdk-air','sdk-air-glow','sdk-air-atmo','sdk-intel','sdk-intel-glow','sdk-intel-atmo','malware-dots','cyber-heads','gdelt-events-dots','cf-outage-dots','cf-attack-dots','alert-pin-dots'].forEach(layer => {
+    ['conflict-icons','cctv-dots','eq-circles','fires-heat','gdelt-dots','weather-dots','infra-dots','maritime-dots','choke-dots','news-dots','balloon-dots','rad-dots','ship-dots','sweep-device-dots','scan-targets-dots','sdk-sea','sdk-sea-glow','sdk-sea-atmo','sdk-air','sdk-air-glow','sdk-air-atmo','sdk-intel','sdk-intel-glow','sdk-intel-atmo','malware-dots','cyber-heads','gdelt-events-dots','conflict-event-dots','cf-outage-dots','cf-attack-dots','alert-pin-dots'].forEach(layer => {
       map.on('mouseenter', layer, () => { map.getCanvas().style.cursor = 'pointer'; });
       map.on('mouseleave', layer, () => { map.getCanvas().style.cursor = ''; });
     });
@@ -2122,6 +2163,23 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
     })) : []);
   }, [mapReady, data.gdelt_events, (activeLayers as any).gdelt_events, setGeo]);
 
+  /* ── Live conflict events ── */
+  const conflictEvents = data.conflict_events as ConflictEventWire[] | undefined;
+  const conflictFeed = data.conflict_events_feed as ConflictFeedWire | undefined;
+  const conflictEventsOn = !!activeLayers.conflict_events;
+  useEffect(() => {
+    if (!mapReady) return;
+    const note = conflictFeed ? `${conflictFeed.label} · ${conflictFeed.note}. ${conflictFeed.attribution}` : '';
+    setGeo('conflict-events', conflictEventsOn && conflictEvents ? conflictEvents.map(e => ({
+      type: 'Feature' as const,
+      geometry: { type: 'Point' as const, coordinates: [e.lng, e.lat] },
+      properties: {
+        kind: e.kind, place: e.place, country: e.country, actors: e.actors, date: e.date,
+        fatalities: e.fatalities, source: e.source, url: e.url ?? '', note,
+      },
+    })) : []);
+  }, [mapReady, conflictEvents, conflictFeed, conflictEventsOn, setGeo]);
+
   /* ── Cloudflare Radar: outages ── */
   useEffect(() => {
     if (!mapReady) return;
@@ -2507,6 +2565,7 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
     if (!anySat) { satRowsRef.current = []; satLayerRef.current?.setPoints([]); }
     setVis(['gdelt-dots'], activeLayers.global_incidents);
     setVis(['gdelt-events-dots'], (activeLayers as any).gdelt_events);
+    setVis(['conflict-event-dots'], !!activeLayers.conflict_events);
     setVis(['cf-outage-halo','cf-outage-dots','cf-outage-label'], (activeLayers as any).cf_outages);
     setVis(['cf-attack-dots','cf-attack-label'], (activeLayers as any).cf_attacks);
 
