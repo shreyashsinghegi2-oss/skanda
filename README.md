@@ -282,6 +282,15 @@ feeds and globe; no MiroFish code is used.
 
 ---
 
+## Satellite imagery
+
+The **Satellite Imagery** layer (under Space) draws a NASA GIBS daily true-colour
+composite under the map labels, with a product picker (MODIS Terra/Aqua, VIIRS
+Suomi NPP/NOAA-20, and an experimental Sentinel-2 HLS layer), a date slider over
+the last 60 days and an opacity control. No key is needed. These are daily
+composites, not live imagery, and they are separate from the orbit-tracking
+satellites layer.
+
 ## Brand
 
 The SKANDA emblem, app icons and brand board are in `public/brand/` (`skanda-brand-board.jpg` is the reference). Colours: Deep Navy `#0B1220`, Electric Cyan `#00D4FF`, Titanium Silver `#C0C6D4`, Graphite `#2A2F3A`, Military Teal `#2D6A73`. Wordmark in Orbitron, subtitle in Exo 2.

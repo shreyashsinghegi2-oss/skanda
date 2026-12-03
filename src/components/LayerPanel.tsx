@@ -106,7 +106,8 @@ const LAYER_GROUPS: LayerGroupDef[] = [
     fullLabel: 'SPACE TRACKING',
     icon: Satellite,
     layers: [
-      { key: 'satellites', label: 'All Satellites', dataKey: 'satellites' },
+      { key: 'imagery', label: 'Satellite Imagery', description: 'NASA GIBS daily true colour · date slider · not live', dataKey: '' },
+      { key: 'satellites', label: 'All Satellites (orbits)', description: 'Where satellites are now · CelesTrak orbits', dataKey: 'satellites' },
       { key: 'sat_comms', label: 'Starlink / Comms', dataKey: 'satellites', catKey: 'comms' },
       { key: 'sat_military', label: 'Military / Intel', dataKey: 'satellites', catKey: 'military' },
       { key: 'sat_navigation', label: 'GPS / Navigation', dataKey: 'satellites', catKey: 'navigation' },

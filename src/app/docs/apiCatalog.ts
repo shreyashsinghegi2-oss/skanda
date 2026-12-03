@@ -160,6 +160,16 @@ export const API_GROUPS: ApiGroup[] = [
         returns: ['outages', 'total', 'source', 'timestamp'],
       },
       {
+        path: '/api/imagery',
+        method: 'GET',
+        summary: 'NASA GIBS satellite imagery products (MODIS, VIIRS, Sentinel-2 HLS) and XYZ tile URLs for a day. Keyless; daily composites, not live.',
+        params: [
+          { name: 'product', desc: 'Product id from the list, e.g. viirs-noaa20. Omit to list products.', example: 'viirs-noaa20' },
+          { name: 'date', desc: 'Day as YYYY-MM-DD (UTC). Defaults to yesterday, the newest complete day.', example: '2026-12-02' },
+        ],
+        returns: ['products | tiles', 'date', 'maxzoom', 'partial', 'attribution'],
+      },
+      {
         path: '/api/sentinel',
         method: 'GET',
         summary: 'Sentinel satellite imagery scenes covering a point.',
