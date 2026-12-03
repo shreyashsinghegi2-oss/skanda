@@ -9,7 +9,7 @@ const SITE_TITLE = "SKANDA — Spatio-temporal Knowledge Aggregation Network for
 const SITE_DESCRIPTION = "SKANDA (Spatio-temporal Knowledge Aggregation Network for Detection and Analysis) is an open-source geospatial intelligence dashboard. Track live aircraft, satellites, and worldwide CCTV cameras on a 3D globe. Run Nmap scans, DNS lookups, WHOIS queries, SSL cert analysis & threat intelligence — all from your browser. 20+ data sources including live earthquake, wildfire, cyber threat and conflict feeds, plus mapped reference data such as nuclear facilities. Free & open source.";
 
 export const viewport: Viewport = {
-  themeColor: "#D4AF37",
+  themeColor: "#0B1220",
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
@@ -123,7 +123,7 @@ export const metadata: Metadata = {
     "apple-mobile-web-app-status-bar-style": "black-translucent",
     "apple-mobile-web-app-title": "SKANDA",
     "mobile-web-app-capable": "yes",
-    "msapplication-TileColor": "#06060C",
+    "msapplication-TileColor": "#0B1220",
     "msapplication-config": "none",
   },
 };
