@@ -3,7 +3,7 @@ import { playingOnly } from './playing';
 import type { CctvCamera } from './types';
 
 /**
- * OSIRIS — Semarang city cameras (Pantau Semarang, Central Java)
+ * SKANDA — Semarang city cameras (Pantau Semarang, Central Java)
  *
  * The city government's public camera wall, pantausemar.semarangkota.go.id,
  * keyless: about 75 live cameras of its transport, public-works and
@@ -16,7 +16,7 @@ import type { CctvCamera } from './types';
  * ./playing) and the cameras that answer are kept, every REFRESH_MS.
  */
 
-const UA = 'OSIRIS/5.0 (+https://osirisai.live)';
+const UA = 'SKANDA/5.0 (+https://github.com/shreyashsinghegi2-oss/skanda)';
 export const PAGE_URL = 'https://pantausemar.semarangkota.go.id/';
 const REFRESH_MS = 2 * 60 * 60_000;
 /** The only place a stream may point. Its path is the stream's own id. */
@@ -70,6 +70,6 @@ export const fetchSemarangCameras = cachedSource('semarang', async (): Promise<C
     .flatMap(mapSemarangSite)
     .filter(c => !seen.has(c.id) && !!seen.add(c.id));
   const cams = await playingOnly(listed, 6);
-  console.log(`[OSIRIS] Semarang cameras: ${cams.length} (${listed.length - cams.length} not playing)`);
+  console.log(`[SKANDA] Semarang cameras: ${cams.length} (${listed.length - cams.length} not playing)`);
   return cams;
 }, REFRESH_MS);

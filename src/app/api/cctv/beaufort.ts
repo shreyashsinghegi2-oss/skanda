@@ -3,7 +3,7 @@ import { currentOnly } from './queensland';
 import type { CctvCamera } from './types';
 
 /**
- * OSIRIS — Beaufort County, South Carolina traffic cameras
+ * SKANDA — Beaufort County, South Carolina traffic cameras
  *
  * The list the county's camera page reads (apps.beaufortcountysc.gov/traffic-cameras),
  * keyless: about 78 cameras on US 278, US 21 and SC 170 around Beaufort,
@@ -13,7 +13,7 @@ import type { CctvCamera } from './types';
  * are the state's, on the interstates.
  */
 
-const UA = 'OSIRIS/5.0 (+https://osirisai.live)';
+const UA = 'SKANDA/5.0 (+https://github.com/shreyashsinghegi2-oss/skanda)';
 export const CAMERAS_URL = 'https://apps.beaufortcountysc.gov/traffic-cameras/js/getCamerasJSON.php';
 const IMAGE_BASE = 'https://s3.us-east-1.wasabisys.com/itms/';
 
@@ -62,6 +62,6 @@ export const fetchBeaufortCameras = cachedSource('beaufort', async (): Promise<C
     .filter((c): c is CctvCamera => !!c && !seen.has(c.id) && !!seen.add(c.id));
   // A camera that has stopped keeps its last picture online; it is left out.
   const cams = await currentOnly(listed);
-  console.log(`[OSIRIS] Beaufort County cameras: ${cams.length} current of ${listed.length}`);
+  console.log(`[SKANDA] Beaufort County cameras: ${cams.length} current of ${listed.length}`);
   return cams;
 });

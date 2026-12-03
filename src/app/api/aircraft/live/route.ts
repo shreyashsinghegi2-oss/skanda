@@ -4,7 +4,7 @@ import type { LiveFix } from '@/lib/aircraft-live';
 export const dynamic = 'force-dynamic';
 
 /**
- * OSIRIS — one aircraft's latest position.
+ * SKANDA — one aircraft's latest position.
  *
  * The flights layer is a snapshot taken every few minutes; this answers for a
  * single aircraft the operator has selected, so its card can follow it live.
@@ -23,7 +23,7 @@ const RATE_PER_S = 3;
 const BURST = 6;
 /** adsb.fi soft-throttles above about one request a second (it answers with an empty list). */
 const ADSBFI_GAP_MS = 1_100;
-const UA = 'OSIRIS/1.0 (+https://osirisai.live)';
+const UA = 'SKANDA/1.0 (+https://github.com/shreyashsinghegi2-oss/skanda)';
 
 const cache = new Map<string, { at: number; fix: LiveFix | null }>();
 const inflight = new Map<string, Promise<LiveFix | null>>();
