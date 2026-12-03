@@ -230,7 +230,7 @@ export const getQuotes = cachedSource<Quote>('markets', fetchAllQuotes, 60_000);
 async function fetchScmAlerts(origin: string): Promise<string[]> {
   const alerts: string[] = [];
   try {
-    const res = await fetch(`${origin}/api/maritime`, { signal: AbortSignal.timeout(3000) });
+    const res = await fetch(`${origin}/api/maritime?limit=0`, { signal: AbortSignal.timeout(3000) });
     if (!res.ok) return alerts;
     const chokepoints = (await res.json())?.chokepoints || [];
 
