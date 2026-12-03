@@ -1,15 +1,19 @@
 <div align="center">
 
-# ⬡ SKANDA
+<img src="public/brand/skanda-app-icon-dark.png" alt="SKANDA emblem" width="120" />
+
+# SKANDA
 
 ### Spatio-temporal Knowledge Aggregation Network for Detection and Analysis
+
+**Engineered by Shreyash**
 
 *Raumzeitliches Wissensaggregationsnetz zur Detektion und Analyse*
 
 [![Next.js](https://img.shields.io/badge/Next.js-16-black?style=for-the-badge&logo=next.js)](https://nextjs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://typescriptlang.org)
 [![MapLibre](https://img.shields.io/badge/MapLibre_GL-GPU_Rendered-396CB2?style=for-the-badge)](https://maplibre.org)
-[![License](https://img.shields.io/badge/License-MIT-D4AF37?style=for-the-badge)](LICENSE)
+[![License](https://img.shields.io/badge/License-MIT-00D4FF?style=for-the-badge)](LICENSE)
 
 **A real-time global intelligence dashboard that aggregates live flight tracking, CCTV networks, earthquake monitoring, conflict zone mapping, and 24/7 news feeds into a single GPU-accelerated interface.**
 
@@ -276,6 +280,10 @@ hand the simulation to a report agent. SKANDA rebuilds that method natively for 
 feeds and globe; no MiroFish code is used.
 
 ---
+
+## Brand
+
+The SKANDA emblem, app icons and brand board are in `public/brand/` (`skanda-brand-board.jpg` is the reference). Colours: Deep Navy `#0B1220`, Electric Cyan `#00D4FF`, Titanium Silver `#C0C6D4`, Graphite `#2A2F3A`, Military Teal `#2D6A73`. Wordmark in Orbitron, subtitle in Exo 2.
 
 ## License and credits
 

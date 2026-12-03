@@ -638,7 +638,7 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
         'text-offset': [0, 1.8], 'text-max-width': 12, 'text-allow-overlap': false,
       }, paint: { 'text-color': cameraColor, 'text-halo-color': '#000000', 'text-halo-width': 1.5, 'text-opacity': 0.8 }});
       // CCTV — the cameras open on the camera wall: a ring, and the number of their tile
-      const picked = bootStyle.getPropertyValue('--gold-primary').trim() || '#D4AF37';
+      const picked = bootStyle.getPropertyValue('--gold-primary').trim() || '#00D4FF';
       map.addLayer({ id: 'cctv-picked-ring', type: 'circle', source: 'cctv-picked', paint: {
         'circle-radius': ['interpolate',['linear'],['zoom'], 1,7, 5,9, 10,13, 14,17],
         'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-width': 2, 'circle-stroke-color': picked,
