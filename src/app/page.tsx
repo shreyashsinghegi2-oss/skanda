@@ -584,6 +584,7 @@ export default function Dashboard() {
     malware: false,
     cyber_attacks: false,
     gdelt_events: false,
+    conflict_zones: true,
     cf_outages: false,
     cf_attacks: false,
   });
@@ -777,8 +778,9 @@ export default function Dashboard() {
       // The weather time boxes came after these links. A link with no
       // *_controls at all is from before them: the boxes stay on, as by default.
       const older = !active.some(a => a.endsWith('_controls'));
+      // Links from before SKANDA had no ship toggles and always showed conflict zones.
       const olderShips = !active.some(a => a.startsWith('ship_'));
-      const boxOn = (k: string) => (older && (k === 'wind_controls' || k === 'rain_controls')) || (olderShips && k.startsWith('ship_'));
+      const boxOn = (k: string) => (older && (k === 'wind_controls' || k === 'rain_controls')) || (olderShips && (k.startsWith('ship_') || k === 'conflict_zones'));
       setActiveLayers(prev => {
         const next = { ...prev };
         Object.keys(next).forEach(k => { (next as any)[k] = active.includes(k) || boxOn(k); });
