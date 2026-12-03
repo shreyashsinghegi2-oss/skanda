@@ -4,6 +4,7 @@ import { useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, Loader2, RefreshCw, X, Activity, ArrowLeftRight, CircleDot } from 'lucide-react';
 import { BLOCS, BLOC_ORDER, timeAgo, type AlertBrief, type AlertThread } from '@/lib/alert-digest';
+import { ownAiHeaders } from '@/lib/oi/client';
 
 /**
  * SKANDA — One-Click AI Overview
@@ -28,7 +29,9 @@ interface AiOverviewProps {
 interface OverviewResult {
   overview: string;
   highlights: string[];
-  generatedBy: 'gemini' | 'analyst';
+  /** 'analyst' for the built-in heuristic, otherwise the model's provider ('gemini', 'mistral', …). */
+  generatedBy: string;
+  model?: string;
   generatedAt: string;
   brief?: AlertBrief;
 }
@@ -96,7 +99,7 @@ function AlertsBrief({ result, accent, activeThreadId, onThreadSelect }: {
   activeThreadId?: string | null; onThreadSelect?: (id: string | null) => void;
 }) {
   const { brief } = result;
-  const prose = result.generatedBy === 'gemini' ? result.overview : brief.bottomLine;
+  const prose = result.generatedBy !== 'analyst' ? result.overview : brief.bottomLine;
   const quake = brief.seismic?.strongest;
   return (
     <>
@@ -135,8 +138,8 @@ function AlertsBrief({ result, accent, activeThreadId, onThreadSelect }: {
         {brief.coverage.newest && <span>· NEWEST {timeAgo(brief.coverage.newest).toUpperCase()}</span>}
       </div>
       <div className="mt-1 text-[8.5px] leading-snug text-[var(--text-muted)]">
-        {result.generatedBy === 'gemini'
-          ? 'Read-out by Gemini 2.0 Flash from the attributed headlines. Threads: '
+        {result.generatedBy !== 'analyst'
+          ? `Read-out by ${result.generatedBy === 'gemini' ? 'Gemini 2.0 Flash' : `${result.generatedBy}${result.model ? ` ${result.model}` : ''}`} from the attributed headlines. Threads: `
           : 'Heuristic analyst, no model. '}
         {brief.method}
       </div>
@@ -164,7 +167,8 @@ export default function AiOverview({
     try {
       const res = await fetch('/api/ai/overview', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        // The reader's OI engine and key (kept in this browser) if they set one; else the server's model.
+        headers: ownAiHeaders(),
         body: JSON.stringify({ mode, payload }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
