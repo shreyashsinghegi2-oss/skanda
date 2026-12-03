@@ -59,7 +59,7 @@ import ReplayBar from '@/components/ReplayBar';
 const CLICKABLE_LAYERS: ReadonlySet<string> = new Set(['conflict-icons','cctv-dots','eq-circles','fires-heat',
   'gdelt-dots','weather-dots','infra-dots','maritime-dots','choke-dots','news-dots',
   'balloon-dots','rad-dots','ship-dots','sweep-device-dots','scan-targets-dots',
-  'sdk-sea','sdk-air','sdk-intel','malware-dots','cyber-heads','gdelt-events-dots','conflict-event-dots',
+  'sdk-sea','sdk-air','sdk-intel','malware-dots','cyber-heads','gdelt-events-dots','conflict-event-dots','india-alert-fill','india-quake-dots',
   'cf-outage-dots','cf-attack-dots','flight-dots','military-dots','jet-dots','private-dots','alert-pin-dots',
   'transit-coverage-dots','fl-commercial','fl-private','fl-jets','fl-military','sel-ac-icon']);
 
@@ -110,6 +110,11 @@ interface ConflictEventWire {
   date: string; fatalities: number | null; source: string; url?: string;
 }
 interface ConflictFeedWire { label: string; note: string; attribution: string }
+interface IndiaAlertWire {
+  event: string; severity: string; headline: string; area: string; sender: string; expires: string;
+  polygons: [number, number][][];
+}
+interface IndiaQuakeWire { lat: number; lng: number; magnitude: number; depth_km: number | null; time: string; region: string; place: string }
 
 interface SkandaMapProps {
   data: any;
@@ -569,7 +574,7 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
       createDot(map, 'dot-fire', isGhost ? phantomPurple : '#E65100', 10);
       createDot(map, 'dot-cctv', cameraColor, 10);
 
-      const sources = ['flights','military','jets','private-fl','satellites','earthquakes','gdelt','day-night','cctv','fires','weather','infrastructure','maritime','maritime-choke','maritime-ships','maritime-trails','live-news','conflict-zones', 'war-alerts-targets', 'war-alerts-lines', 'balloons', 'radiation', 'ip-sweep-devices', 'ip-sweep-pulse', 'ip-sweep-connections', 'scan-targets', 'sdk-entities', 'sdk-links', 'malware-nodes', 'malware-new', 'cyber-heads', 'gdelt-events', 'conflict-events', 'cf-outages', 'cf-attacks', 'alert-pins', 'cctv-picked'];
+      const sources = ['flights','military','jets','private-fl','satellites','earthquakes','gdelt','day-night','cctv','fires','weather','infrastructure','maritime','maritime-choke','maritime-ships','maritime-trails','live-news','conflict-zones', 'war-alerts-targets', 'war-alerts-lines', 'balloons', 'radiation', 'ip-sweep-devices', 'ip-sweep-pulse', 'ip-sweep-connections', 'scan-targets', 'sdk-entities', 'sdk-links', 'malware-nodes', 'malware-new', 'cyber-heads', 'gdelt-events', 'conflict-events', 'india-alerts', 'india-quakes', 'cf-outages', 'cf-attacks', 'alert-pins', 'cctv-picked'];
       sources.forEach(s => map.addSource(s, { type: 'geojson', data: EMPTY_FC }));
 
       // ── FLIGHT ROUTE VISUALIZATION SOURCES & LAYERS ──
@@ -737,6 +742,21 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
         'circle-stroke-width': 1,
         'circle-stroke-color': '#000000',
         'circle-stroke-opacity': 0.6,
+      }});
+
+      /* ── India: official warnings (outlined areas) and NCS earthquakes ── */
+      const SEVERITY_COLOR: maplibregl.ExpressionSpecification = ['match', ['get','severity'],
+        'Extreme','#D50000', 'Severe','#FF6D00', 'Moderate','#FFD600', 'Minor','#64DD17', '#90A4AE'];
+      map.addLayer({ id: 'india-alert-fill', type: 'fill', source: 'india-alerts', paint: {
+        'fill-color': SEVERITY_COLOR, 'fill-opacity': 0.18,
+      }});
+      map.addLayer({ id: 'india-alert-line', type: 'line', source: 'india-alerts', paint: {
+        'line-color': SEVERITY_COLOR, 'line-width': 1.2, 'line-opacity': 0.8,
+      }});
+      map.addLayer({ id: 'india-quake-dots', type: 'circle', source: 'india-quakes', paint: {
+        'circle-radius': ['interpolate',['linear'],['get','magnitude'], 1,3, 3,5, 5,10, 7,18],
+        'circle-color': ['interpolate',['linear'],['get','magnitude'], 2,'#FFEB3B', 4,'#FF9800', 6,'#F44336'],
+        'circle-opacity': 0.75, 'circle-stroke-width': 1, 'circle-stroke-color': '#000000', 'circle-stroke-opacity': 0.6,
       }});
 
       /* ── Live conflict events (ACLED, UCDP or GDELT): sized by reported
@@ -1393,6 +1413,40 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
       </div>`);
     });
 
+    // ── India warning ──
+    map.on('click', 'india-alert-fill', e => {
+      if (!e.features?.length) return;
+      const p = e.features[0].properties as Record<string, string>;
+      popup([e.lngLat.lng, e.lngLat.lat], `
+      <div style="${pStyle}border:1px solid #FF6D0066;min-width:240px;max-width:320px;">
+        <div style="color:#FF6D00;font-size:10px;font-weight:700;letter-spacing:0.15em;margin-bottom:6px;">${htmlEsc(p.event || 'WARNING')} · ${htmlEsc(p.severity)}</div>
+        <div style="color:#E8E6E0;font-size:12px;font-weight:600;margin-bottom:8px;line-height:1.35;">${htmlEsc(p.headline)}</div>
+        <div style="display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:10px;color:#9B978E;">
+          <span style="opacity:0.6;">Area</span><span style="color:#E8E6E0;">${htmlEsc(p.area)}</span>
+          <span style="opacity:0.6;">Issued by</span><span style="color:#E8E6E0;">${htmlEsc(p.sender)}</span>
+          <span style="opacity:0.6;">Until</span><span style="color:#E8E6E0;">${htmlEsc(p.expires)}</span>
+        </div>
+        <div style="margin-top:8px;font-size:9px;color:#5C5A54;">Official CAP alert via NDMA SACHET</div>
+      </div>`);
+    });
+
+    // ── India earthquake ──
+    map.on('click', 'india-quake-dots', e => {
+      if (!e.features?.length) return;
+      const p = e.features[0].properties as Record<string, string>;
+      const coords = (e.features[0].geometry as GeoJSON.Point).coordinates as [number, number];
+      popup(coords, `
+      <div style="${pStyle}border:1px solid #FF980066;min-width:220px;">
+        <div style="color:#FF9800;font-size:12px;font-weight:700;margin-bottom:6px;">M${htmlEsc(p.magnitude)} · ${htmlEsc(p.region || p.place)}</div>
+        <div style="display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:10px;color:#9B978E;">
+          <span style="opacity:0.6;">Where</span><span style="color:#E8E6E0;">${htmlEsc(p.place)}</span>
+          <span style="opacity:0.6;">Depth</span><span style="color:#E8E6E0;">${p.depth_km === '' || p.depth_km == null ? '—' : `${htmlEsc(p.depth_km)} km`}</span>
+          <span style="opacity:0.6;">Time (UTC)</span><span style="color:#E8E6E0;">${htmlEsc(String(p.time).slice(0, 16).replace('T', ' '))}</span>
+        </div>
+        <div style="margin-top:8px;font-size:9px;color:#5C5A54;">${htmlEsc(p.note)}</div>
+      </div>`);
+    });
+
     // ── Live conflict event ──
     map.on('click', 'conflict-event-dots', e => {
       if (!e.features?.length) return;
@@ -1594,7 +1648,7 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
     });
 
     // ── Generic hover for clickables ──
-    ['conflict-icons','cctv-dots','eq-circles','fires-heat','gdelt-dots','weather-dots','infra-dots','maritime-dots','choke-dots','news-dots','balloon-dots','rad-dots','ship-dots','sweep-device-dots','scan-targets-dots','sdk-sea','sdk-sea-glow','sdk-sea-atmo','sdk-air','sdk-air-glow','sdk-air-atmo','sdk-intel','sdk-intel-glow','sdk-intel-atmo','malware-dots','cyber-heads','gdelt-events-dots','conflict-event-dots','cf-outage-dots','cf-attack-dots','alert-pin-dots'].forEach(layer => {
+    ['conflict-icons','cctv-dots','eq-circles','fires-heat','gdelt-dots','weather-dots','infra-dots','maritime-dots','choke-dots','news-dots','balloon-dots','rad-dots','ship-dots','sweep-device-dots','scan-targets-dots','sdk-sea','sdk-sea-glow','sdk-sea-atmo','sdk-air','sdk-air-glow','sdk-air-atmo','sdk-intel','sdk-intel-glow','sdk-intel-atmo','malware-dots','cyber-heads','gdelt-events-dots','conflict-event-dots','india-alert-fill','india-quake-dots','cf-outage-dots','cf-attack-dots','alert-pin-dots'].forEach(layer => {
       map.on('mouseenter', layer, () => { map.getCanvas().style.cursor = 'pointer'; });
       map.on('mouseleave', layer, () => { map.getCanvas().style.cursor = ''; });
     });
@@ -2163,6 +2217,30 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
     })) : []);
   }, [mapReady, data.gdelt_events, (activeLayers as any).gdelt_events, setGeo]);
 
+  /* ── India layers ── */
+  const indiaAlerts = data.india_alerts as IndiaAlertWire[] | undefined;
+  const indiaAlertsOn = !!activeLayers.india_alerts;
+  const indiaQuakes = data.india_quakes as IndiaQuakeWire[] | undefined;
+  const indiaQuakesFeed = data.india_quakes_feed as ConflictFeedWire | undefined;
+  const indiaQuakesOn = !!activeLayers.india_quakes;
+  useEffect(() => {
+    if (!mapReady) return;
+    setGeo('india-alerts', indiaAlertsOn && indiaAlerts ? indiaAlerts.filter(a => a.polygons.length).map(a => ({
+      type: 'Feature' as const,
+      geometry: { type: 'MultiPolygon' as const, coordinates: a.polygons.map(r => [r]) },
+      properties: { event: a.event, severity: a.severity, headline: a.headline, area: a.area, sender: a.sender, expires: a.expires },
+    })) : []);
+  }, [mapReady, indiaAlerts, indiaAlertsOn, setGeo]);
+  useEffect(() => {
+    if (!mapReady) return;
+    const note = indiaQuakesFeed ? `${indiaQuakesFeed.note}. ${indiaQuakesFeed.attribution}` : '';
+    setGeo('india-quakes', indiaQuakesOn && indiaQuakes ? indiaQuakes.map(q => ({
+      type: 'Feature' as const,
+      geometry: { type: 'Point' as const, coordinates: [q.lng, q.lat] },
+      properties: { magnitude: q.magnitude, depth_km: q.depth_km, time: q.time, region: q.region, place: q.place, note },
+    })) : []);
+  }, [mapReady, indiaQuakes, indiaQuakesFeed, indiaQuakesOn, setGeo]);
+
   /* ── Live conflict events ── */
   const conflictEvents = data.conflict_events as ConflictEventWire[] | undefined;
   const conflictFeed = data.conflict_events_feed as ConflictFeedWire | undefined;
@@ -2566,6 +2644,8 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
     setVis(['gdelt-dots'], activeLayers.global_incidents);
     setVis(['gdelt-events-dots'], (activeLayers as any).gdelt_events);
     setVis(['conflict-event-dots'], !!activeLayers.conflict_events);
+    setVis(['india-alert-fill', 'india-alert-line'], !!activeLayers.india_alerts);
+    setVis(['india-quake-dots'], !!activeLayers.india_quakes);
     setVis(['cf-outage-halo','cf-outage-dots','cf-outage-label'], (activeLayers as any).cf_outages);
     setVis(['cf-attack-dots','cf-attack-label'], (activeLayers as any).cf_attacks);
 

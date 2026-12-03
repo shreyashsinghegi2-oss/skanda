@@ -165,6 +165,12 @@ Snapshots go to `HISTORY_DIR` (default `./data/history`, one file per hour, kept
 for 24 hours; roughly 1–3 MB per hour per layer at a few thousand objects).
 The **24h Replay** layer (under Maritime) plays them back for ships or aircraft.
 
+### India layers
+
+The **INDIA** layers (official warnings from NDMA SACHET, NCS earthquakes) need
+no keys. The server must be able to reach `sachet.ndma.gov.in`,
+`riseq.seismo.gov.in` and, as a fallback, `earthquake.usgs.gov`.
+
 ### Live conflict events
 
 The **Conflict Events** layer (under Threats) works with no key, using GDELT.

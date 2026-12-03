@@ -294,6 +294,18 @@ feeds and globe; no MiroFish code is used.
 
 ACLED is preferred, then UCDP, then GDELT. **Conflict Zones** is a separate, hand-kept list and is marked as curated. API: `GET /api/conflict-events?days=7&limit=1000&bbox=w,s,e,n`.
 
+## India coverage
+
+The **INDIA** group in the layer panel needs no keys:
+
+- **Warnings (IMD, NDMA):** current official CAP alerts from NDMA SACHET, the national gateway that IMD, state disaster authorities, CWC and INCOIS publish through. Alerts with an outline are drawn as areas coloured by severity. SACHET has no formal API, so SKANDA reads its public alert list. If that page changes, the layer reports an error rather than showing old data as new.
+- **Earthquakes (NCS):** recent quakes from the National Center for Seismology's public table, which includes small Indian events that global networks miss. If the table can't be read, the layer switches to USGS (M2.5+ only) and says so.
+- **Indian ports:** 17 major and large private ports are on the Maritime ports layer, marked curated, with live nearby-ship counts where AIS covers them.
+
+Not included: Indian traffic cameras. I found no public camera feed that allows reuse, so none were added. Live AIS around India also needs a source beyond the free Baltic feed (see Live ships).
+
+APIs: `GET /api/india/alerts`, `GET /api/india/quakes?min_magnitude=0`.
+
 ## Bring your own AI key (Mistral and others)
 
 Every AI feature (OI Assist, OI Forecast, and the `/api/ai` overview, analysis and
