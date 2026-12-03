@@ -314,9 +314,16 @@ export const API_GROUPS: ApiGroup[] = [
       {
         path: '/api/maritime',
         method: 'GET',
-        summary: 'Ports, chokepoints, and vessel positions.',
-        returns: ['ports', 'chokepoints', 'ships', 'total_ports', 'total_chokepoints', 'total_ships', 'timestamp'],
-        env: ['AIS_API_KEY'],
+        summary: 'Live AIS vessels (aisstream.io and/or Fintraffic Digitraffic) for a viewport, plus curated ports and chokepoints with estimated congestion.',
+        params: [
+          { name: 'bbox', required: false, desc: 'west,south,east,north in degrees; west > east crosses the antimeridian.' },
+          { name: 'types', required: false, desc: 'Comma list of cargo, tanker, passenger, fishing, tug, military, pleasure, highspeed, special, other.' },
+          { name: 'trails', required: false, desc: '1 to include each vessel\'s recent track as [lng, lat, epoch ms] points.' },
+          { name: 'limit', required: false, desc: 'Most vessels to return (default 2000, max 5000; 0 for places only).' },
+        ],
+        returns: ['ports', 'chokepoints', 'ships', 'total_ships', 'ships_truncated', 'feed', 'labels', 'timestamp'],
+        notes: 'Answers 503 with an error key when every configured AIS feed is failing; ports and chokepoints are still in the body.',
+        env: ['AIS_API_KEY', 'AIS_DIGITRAFFIC'],
       },
       {
         path: '/api/transit',

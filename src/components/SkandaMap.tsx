@@ -47,6 +47,7 @@ interface SatelliteRow {
   noradId?: string;
 }
 import 'maplibre-gl/dist/maplibre-gl.css';
+import { CATEGORY_COLORS, escapeHtml, visibleCategories } from '@/lib/ais/status';
 
 /**
  * Layers with their own click handlers. The satellite pick and the transit
@@ -559,7 +560,7 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
       createDot(map, 'dot-fire', isGhost ? phantomPurple : '#E65100', 10);
       createDot(map, 'dot-cctv', cameraColor, 10);
 
-      const sources = ['flights','military','jets','private-fl','satellites','earthquakes','gdelt','day-night','cctv','fires','weather','infrastructure','maritime','maritime-choke','maritime-ships','live-news','conflict-zones', 'war-alerts-targets', 'war-alerts-lines', 'balloons', 'radiation', 'ip-sweep-devices', 'ip-sweep-pulse', 'ip-sweep-connections', 'scan-targets', 'sdk-entities', 'sdk-links', 'malware-nodes', 'malware-new', 'cyber-heads', 'gdelt-events', 'cf-outages', 'cf-attacks', 'alert-pins', 'cctv-picked'];
+      const sources = ['flights','military','jets','private-fl','satellites','earthquakes','gdelt','day-night','cctv','fires','weather','infrastructure','maritime','maritime-choke','maritime-ships','maritime-trails','live-news','conflict-zones', 'war-alerts-targets', 'war-alerts-lines', 'balloons', 'radiation', 'ip-sweep-devices', 'ip-sweep-pulse', 'ip-sweep-connections', 'scan-targets', 'sdk-entities', 'sdk-links', 'malware-nodes', 'malware-new', 'cyber-heads', 'gdelt-events', 'cf-outages', 'cf-attacks', 'alert-pins', 'cctv-picked'];
       sources.forEach(s => map.addSource(s, { type: 'geojson', data: EMPTY_FC }));
 
       // ── FLIGHT ROUTE VISUALIZATION SOURCES & LAYERS ──
@@ -1032,16 +1033,46 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
         'line-opacity': ['interpolate',['linear'],['zoom'], 1, 0.3, 5, 0.45, 10, 0.7],
       }});
 
-      // Maritime Ships (moving entities) — ocean teal family
-      map.addLayer({ id: 'ship-dots', type: 'circle', source: 'maritime-ships', paint: {
-        'circle-radius': ['interpolate',['linear'],['zoom'], 1,2, 5,4, 10,6],
-        'circle-color': ['match', ['get','type'], 'military','#D32F2F', 'tanker','#E65100', 'cargo','#26C6DA', '#B0BEC5'],
-        'circle-opacity': 0.75,
+      // Maritime Ships — live AIS. White SDF icons tinted per vessel category:
+      // an arrow along course/heading when known, a dot when the vessel
+      // reports neither. Trails are a separate line source under them.
+      const shipIcon = (id: string, arrow: boolean) => {
+        if (map.hasImage(id)) return;
+        const s = 32, c = document.createElement('canvas');
+        c.width = s; c.height = s;
+        const ctx = c.getContext('2d')!;
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        if (arrow) {
+          ctx.moveTo(s / 2, 3); ctx.lineTo(s - 9, s - 5); ctx.lineTo(s / 2, s - 10); ctx.lineTo(9, s - 5);
+          ctx.closePath();
+        } else {
+          ctx.arc(s / 2, s / 2, 7, 0, Math.PI * 2);
+        }
+        ctx.fill();
+        map.addImage(id, { width: s, height: s, data: new Uint8Array(ctx.getImageData(0, 0, s, s).data) }, { sdf: true });
+      };
+      shipIcon('ship-arrow', true);
+      shipIcon('ship-dot', false);
+      const shipColor: maplibregl.ExpressionSpecification = ['match', ['get', 'type'],
+        ...Object.entries(CATEGORY_COLORS).flatMap(([k, v]) => [k, v]), '#B0BEC5'] as unknown as maplibregl.ExpressionSpecification;
+      map.addLayer({ id: 'ship-trails', type: 'line', source: 'maritime-trails', minzoom: 5, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: {
+        'line-color': shipColor,
+        'line-width': ['interpolate', ['linear'], ['zoom'], 5, 0.8, 10, 1.8],
+        'line-opacity': ['interpolate', ['linear'], ['zoom'], 5, 0.25, 9, 0.55],
       }});
-      map.addLayer({ id: 'ship-label', type: 'symbol', source: 'maritime-ships', minzoom: 5, layout: {
-        'text-field': ['get','name'], 'text-size': 9, 'text-font': ['Noto Sans Regular'],
-        'text-offset': [0, 1.2], 'text-allow-overlap': false,
-      }, paint: { 'text-color': ['match', ['get','type'], 'military','#D32F2F', 'tanker','#E65100', 'cargo','#26C6DA', '#B0BEC5'], 'text-halo-color': '#000', 'text-halo-width': 1 }});
+      map.addLayer({ id: 'ship-dots', type: 'symbol', source: 'maritime-ships', layout: {
+        'icon-image': ['case', ['has', 'rot'], 'ship-arrow', 'ship-dot'],
+        'icon-rotate': ['coalesce', ['get', 'rot'], 0],
+        'icon-rotation-alignment': 'map',
+        'icon-size': ['interpolate', ['linear'], ['zoom'], 1, 0.28, 5, 0.42, 10, 0.65],
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true,
+      }, paint: { 'icon-color': shipColor, 'icon-opacity': 0.9 }});
+      map.addLayer({ id: 'ship-label', type: 'symbol', source: 'maritime-ships', minzoom: 7, layout: {
+        'text-field': ['coalesce', ['get', 'name'], ''], 'text-size': 9, 'text-font': ['Noto Sans Regular'],
+        'text-offset': [0, 1.3], 'text-allow-overlap': false,
+      }, paint: { 'text-color': shipColor, 'text-halo-color': '#000', 'text-halo-width': 1 }});
 
 
       setMapReady(true);
@@ -1621,28 +1652,33 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
       </div>`);
     });
 
-    // ── Maritime Ships ──
+    // ── Maritime Ships ── every AIS string is escaped: names are free text anyone can transmit.
     map.on('click', 'ship-dots', e => {
       if (!e.features?.length) return;
-      const p = e.features[0].properties as any;
-      const coords = (e.features[0].geometry as any).coordinates;
-      const color = p.type === 'military' ? '#FF1744' : p.type === 'tanker' ? '#FF9500' : '#00E5FF';
-      const icon = p.type === 'military' ? '⚔️' : p.type === 'tanker' ? '🛢️' : '🚢';
-      
+      const p = e.features[0].properties as Record<string, unknown>;
+      const coords = (e.features[0].geometry as GeoJSON.Point).coordinates;
+      const type = String(p.type ?? 'other');
+      const color = CATEGORY_COLORS[type as keyof typeof CATEGORY_COLORS] ?? '#B0BEC5';
+      const fmt = (v: unknown, digits: number, unit: string) => (typeof v === 'number' && Number.isFinite(v) ? `${v.toFixed(digits)}${unit}` : '—');
+      const mmsi = typeof p.mmsi === 'number' ? p.mmsi : Number(p.mmsi);
+      const seen = typeof p.last_seen === 'string' ? Math.max(0, Math.round((Date.now() - Date.parse(p.last_seen)) / 60_000)) : null;
+      const sourceLabel = p.source === 'digitraffic' ? 'Fintraffic Digitraffic (CC BY 4.0)' : 'aisstream.io';
       popup(coords, `<div style="${pStyle}border:1px solid ${color}60;box-shadow:inset 0 0 12px ${color}15;">
         <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid ${color}40;padding-bottom:6px;margin-bottom:8px;">
-          <div style="color:${color};font-size:12px;font-weight:700;letter-spacing:0.1em;">${icon} [ ${(p.type||'VESSEL').toUpperCase()} ]</div>
-          <div style="color:#5C5A54;font-size:9px;">FLAG: ${p.flag||'UNK'}</div>
+          <div style="color:${color};font-size:12px;font-weight:700;letter-spacing:0.1em;">[ ${escapeHtml(type.toUpperCase())} ]</div>
+          <div style="color:#5C5A54;font-size:9px;">MMSI ${Number.isFinite(mmsi) ? mmsi : '—'}</div>
         </div>
-        <div style="color:#E8E6E0;font-size:11px;font-weight:bold;margin-bottom:10px;">${p.name || 'UNIDENTIFIED VESSEL'}</div>
+        <div style="color:#E8E6E0;font-size:11px;font-weight:bold;margin-bottom:10px;">${escapeHtml(p.name || 'UNIDENTIFIED VESSEL')}</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:9px;margin-bottom:8px;background:rgba(0,0,0,0.3);padding:6px;border-radius:4px;">
-          <div><span style="color:#5C5A54;">SPEED</span><br/><span style="color:${color};font-family:monospace;">${Number(p.speed).toFixed(1)} kn</span></div>
-          <div><span style="color:#5C5A54;">HEADING</span><br/><span style="color:${color};font-family:monospace;">${Number(p.heading).toFixed(0)}°</span></div>
-          <div><span style="color:#5C5A54;">LATITUDE</span><br/><span style="color:#E8E6E0;font-family:monospace;">${coords[1].toFixed(4)}°</span></div>
-          <div><span style="color:#5C5A54;">LONGITUDE</span><br/><span style="color:#E8E6E0;font-family:monospace;">${coords[0].toFixed(4)}°</span></div>
+          <div><span style="color:#5C5A54;">SPEED</span><br/><span style="color:${color};font-family:monospace;">${fmt(p.speed, 1, ' kn')}</span></div>
+          <div><span style="color:#5C5A54;">COURSE</span><br/><span style="color:${color};font-family:monospace;">${fmt(p.course, 0, '°')}</span></div>
+          <div><span style="color:#5C5A54;">HEADING</span><br/><span style="color:#E8E6E0;font-family:monospace;">${fmt(p.heading, 0, '°')}</span></div>
+          <div><span style="color:#5C5A54;">POSITION</span><br/><span style="color:#E8E6E0;font-family:monospace;">${coords[1].toFixed(3)}°, ${coords[0].toFixed(3)}°</span></div>
         </div>
-        <div><span style="color:#5C5A54;font-size:9px;">DESTINATION: </span><span style="color:#E8E6E0;font-size:9px;">${p.destination || 'UNKNOWN'}</span></div>
-        <a href="https://www.marinetraffic.com/en/ais/details/ships/mmsi:${p.mmsi}" target="_blank" style="${linkStyle}flex:1;text-align:center;color:${color};border:1px solid ${color}40;background:${color}15;display:inline-block;width:100%;box-sizing:border-box;margin-top:4px;">[ OPEN SOURCE ↗ ]</a>
+        <div style="font-size:9px;margin-bottom:4px;"><span style="color:#5C5A54;">DESTINATION: </span><span style="color:#E8E6E0;">${escapeHtml(p.destination || 'UNKNOWN')}</span></div>
+        ${p.call_sign ? `<div style="font-size:9px;margin-bottom:4px;"><span style="color:#5C5A54;">CALL SIGN: </span><span style="color:#E8E6E0;">${escapeHtml(p.call_sign)}</span>${p.imo ? `<span style="color:#5C5A54;"> · IMO </span><span style="color:#E8E6E0;">${escapeHtml(p.imo)}</span>` : ''}</div>` : ''}
+        <div style="font-size:8px;color:#8A877F;margin:6px 0;">LIVE AIS · ${escapeHtml(sourceLabel)}${seen !== null ? ` · last report ${seen < 1 ? 'under a minute' : `${seen} min`} ago` : ''}. Terrestrial AIS can lag and has gaps offshore.</div>
+        ${Number.isFinite(mmsi) ? `<a href="https://www.marinetraffic.com/en/ais/details/ships/mmsi:${mmsi}" target="_blank" rel="noopener noreferrer" style="${linkStyle}text-align:center;color:${color};border:1px solid ${color}40;background:${color}15;display:inline-block;width:100%;box-sizing:border-box;margin-top:4px;">[ OPEN ON MARINETRAFFIC ↗ ]</a>` : ''}
       </div>`);
     });
 
@@ -2264,7 +2300,20 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
     if (!mapReady) return;
     setGeo('maritime', activeLayers.maritime && data.maritime_ports ? data.maritime_ports.map((p: any) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lng, p.lat] }, properties: { name: p.name, country: p.country, type: p.type, volume: p.volume, fleet: p.fleet, rank: p.rank } })) : []);
     setGeo('maritime-choke', activeLayers.maritime && data.maritime_chokepoints ? data.maritime_chokepoints.map((c: any) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [c.lng, c.lat] }, properties: { name: c.name, traffic: c.traffic, risk: c.risk } })) : []);
-    setGeo('maritime-ships', activeLayers.maritime && data.maritime_ships ? data.maritime_ships.map((s: any) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [s.lng, s.lat] }, properties: { name: s.name || s.mmsi?.toString(), type: s.type || 'cargo', speed: s.speed, heading: s.heading, destination: s.destination, flag: s.flag } })) : []);
+    const ships: any[] = activeLayers.maritime && Array.isArray(data.maritime_ships) ? data.maritime_ships : [];
+    setGeo('maritime-ships', ships.map(s => {
+      const rot = typeof s.heading === 'number' ? s.heading : typeof s.course === 'number' ? s.course : undefined;
+      return { type: 'Feature', geometry: { type: 'Point', coordinates: [s.lng, s.lat] }, properties: {
+        mmsi: s.mmsi, name: s.name ?? undefined, type: s.type || 'other', speed: s.speed ?? undefined, course: s.course ?? undefined,
+        heading: s.heading ?? undefined, destination: s.destination ?? undefined, call_sign: s.call_sign ?? undefined, imo: s.imo ?? undefined,
+        source: s.source, last_seen: s.last_seen, ...(rot !== undefined ? { rot } : {}),
+      } };
+    }));
+    setGeo('maritime-trails', ships.filter(s => Array.isArray(s.trail) && s.trail.length).map(s => ({
+      type: 'Feature',
+      geometry: { type: 'LineString', coordinates: [...s.trail.map((p: number[]) => [p[0], p[1]]), [s.lng, s.lat]] },
+      properties: { mmsi: s.mmsi, type: s.type || 'other' },
+    })));
   }, [mapReady, data.maritime_ports, data.maritime_chokepoints, data.maritime_ships, activeLayers.maritime, setGeo]);
 
   useEffect(() => {
@@ -2472,7 +2521,11 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
     setVis(['infra-glow','infra-dots','infra-label'], activeLayers.infrastructure);
     setVis(['maritime-glow','maritime-dots','maritime-label'], activeLayers.maritime);
     setVis(['choke-glow','choke-dots','choke-label'], activeLayers.maritime);
-    setVis(['ship-dots','ship-label'], activeLayers.maritime);
+    setVis(['ship-dots','ship-label','ship-trails'], activeLayers.maritime);
+    // Vessel-type toggles filter on the GPU; nothing is refetched.
+    const shipFilter: maplibregl.FilterSpecification = ['in', ['get', 'type'], ['literal', visibleCategories(activeLayers as Record<string, unknown>)]];
+    const shipMap = mapRef.current;
+    if (shipMap) for (const id of ['ship-dots', 'ship-label', 'ship-trails']) if (shipMap.getLayer(id)) shipMap.setFilter(id, shipFilter);
     setVis(['news-glow','news-dots','news-label'], activeLayers.live_news);
     setVis(['alert-pin-glow','alert-pin-dots','alert-pin-label','alert-pin-pulse','alert-pin-selected'], activeLayers.alert_pins);
     setVis(['conflict-icons'], activeLayers.conflict_zones !== false);

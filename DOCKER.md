@@ -121,6 +121,21 @@ Copy `.env.template` to `.env` and fill in only what you need.
 Without `SCANNER_URL`/`SCANNER_KEY` the RECON endpoints return `503` and the
 rest of SKANDA works normally. Generate a key with `openssl rand -hex 32`.
 
+### Live ships (AIS)
+
+The Maritime layer's vessels come from server-side AIS feeds. The container
+must stay running for them to fill in: it holds the websocket and a short
+in-memory history (trails of about the last hour).
+
+| Variable | Default | What it does |
+|----------|---------|--------------|
+| `AIS_API_KEY` | empty | aisstream.io key for global terrestrial AIS. **aisstream.io has announced it shuts down on 31 Dec 2026, and new keys can't be created**; after that date the feed turns itself off. Get it at <https://aisstream.io/> → **API Keys**. |
+| `AIS_DIGITRAFFIC` | on | Keyless Fintraffic Digitraffic feed (Finland and the Baltic Sea, about a minute behind, CC BY 4.0). Set `off` to disable. |
+| `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` | Public address of the deployment, for page metadata and share links. |
+
+With neither feed live, the layer still shows the curated ports and
+chokepoints, and says so in the layer panel.
+
 ### Optional keys (reserved / for higher rate limits)
 
 These are documented for completeness and forward-compatibility. The current
@@ -132,7 +147,6 @@ them only if you extend the relevant route or hit rate limits.
 | `FIRMS_API_KEY` | NASA FIRMS active fires | Enter an email at <https://firms.modaps.eosdis.nasa.gov/api/map_key/> — the `MAP_KEY` is emailed instantly. Limit 5000 req / 10 min. |
 | `OPENSKY_CLIENT_ID` / `OPENSKY_CLIENT_SECRET` | OpenSky aviation | Create an account at <https://opensky-network.org/>, open **Account → API client**, create a client and copy id/secret. **OAuth2 only since March 2025** (username/password auth removed). |
 | `N2YO_API_KEY` | N2YO satellites | Register at <https://www.n2yo.com/login/register/>, then **Profile → generate API key**. Limit 1000 req / hour; key can't be regenerated. |
-| `AIS_API_KEY` | aisstream.io maritime | Sign up at <https://aisstream.io/>, create a key on the **API Keys** page. Used over `wss://stream.aisstream.io/v0/stream`. |
 
 ### Optional keys for Live Transit
 

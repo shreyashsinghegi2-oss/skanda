@@ -1,5 +1,6 @@
 'use client';
 
+import { maritimeStatusLine } from '@/lib/ais/status';
 import { useEffect, useLayoutEffect, useState, useRef, useCallback, useMemo } from 'react';
 import dynamic from 'next/dynamic';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -381,7 +382,11 @@ export default function Dashboard() {
   const [arcgisLayers, setArcgisLayers] = useState<Array<{ id: string; title: string; url: string; geojson: any; color: string; visible: boolean; opacity: number }>>([]);
   /* What Live Transit can see right now, for its row in the layer panel. */
   const [transitStatus, setTransitStatus] = useState<TransitStatus | null>(null);
-  const layerLiveStatus = useMemo(() => (transitStatus ? { transit: transitStatus.text } : undefined), [transitStatus]);
+  const maritimeStatus = maritimeStatusLine(data.maritime_feed, data.maritime_ships?.length, data.maritime_ships_total);
+  const layerLiveStatus = useMemo(() => ({
+    ...(transitStatus ? { transit: transitStatus.text } : {}),
+    maritime: maritimeStatus,
+  }), [transitStatus, maritimeStatus]);
   const [mapCenter, setMapCenter] = useState<{ lat: number; lng: number; bounds?: { west: number; south: number; east: number; north: number } } | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [mobilePanel, setMobilePanel] = useState<'layers'|'markets'|'intel'|'search'|'recon'|'remote'|'oi'|null>(null);
@@ -522,6 +527,9 @@ export default function Dashboard() {
     jets: false,
     military: false,
     maritime: true,
+    /* Vessel-type filters under Maritime; applied on the GPU, no refetch. */
+    ship_cargo: true, ship_tanker: true, ship_passenger: true, ship_fishing: true,
+    ship_tug: true, ship_military: true, ship_pleasure: true, ship_other: true,
     /* Buses and other transit from operators' GPS feeds — see lib/transit.
        Off until asked for: it is city-scale, and reads feeds only for the view. */
     transit: false,
@@ -765,7 +773,8 @@ export default function Dashboard() {
       // The weather time boxes came after these links. A link with no
       // *_controls at all is from before them: the boxes stay on, as by default.
       const older = !active.some(a => a.endsWith('_controls'));
-      const boxOn = (k: string) => older && (k === 'wind_controls' || k === 'rain_controls');
+      const olderShips = !active.some(a => a.startsWith('ship_'));
+      const boxOn = (k: string) => (older && (k === 'wind_controls' || k === 'rain_controls')) || (olderShips && k.startsWith('ship_'));
       setActiveLayers(prev => {
         const next = { ...prev };
         Object.keys(next).forEach(k => { (next as any)[k] = active.includes(k) || boxOn(k); });
@@ -1065,6 +1074,29 @@ export default function Dashboard() {
     }
   }, []);
 
+  /* ── MARITIME — viewport-aware vessel fetch ──
+     Asks only for the vessels in (a padded copy of) the current view, with
+     their trails, and aborts a request the view has already moved past. */
+  const mapBoundsRef = useRef<{ west: number; south: number; east: number; north: number } | null>(null);
+  const maritimeAbortRef = useRef<AbortController | null>(null);
+  const fetchMaritime = useCallback(() => {
+    maritimeAbortRef.current?.abort();
+    const ctrl = new AbortController();
+    maritimeAbortRef.current = ctrl;
+    const b = mapBoundsRef.current;
+    let url = '/api/maritime?trails=1';
+    if (b) {
+      const padX = (b.east - b.west) * 0.15, padY = (b.north - b.south) * 0.15;
+      const r = (n: number) => Math.round(n * 100) / 100;
+      const south = Math.max(-90, b.south - padY), north = Math.min(90, b.north + padY);
+      url += `&bbox=${r(b.west - padX)},${r(south)},${r(b.east + padX)},${r(north)}`;
+    }
+    return fetchEndpoint(url, d => ({
+      maritime_ports: d.ports, maritime_chokepoints: d.chokepoints, maritime_ships: d.ships,
+      maritime_feed: d.feed, maritime_ships_truncated: d.ships_truncated, maritime_ships_total: d.total_ships,
+    }), { signal: ctrl.signal });
+  }, [fetchEndpoint]);
+
   // ── PROGRESSIVE DATA LOADING (request-optimized) ──
   useEffect(() => {
     // Priority 1: Core feeds (always needed for panels)
@@ -1162,7 +1194,7 @@ export default function Dashboard() {
     }
     // Maritime
     if (activeLayers.maritime && !layerFetchedRef.current.has('maritime')) {
-      fetchEndpoint('/api/maritime', d => ({ maritime_ports: d.ports, maritime_chokepoints: d.chokepoints, maritime_ships: d.ships }));
+      fetchMaritime();
       layerFetchedRef.current.add('maritime');
     }
     // Balloons
@@ -1246,7 +1278,7 @@ export default function Dashboard() {
     }
 
 
-  }, [activeLayers]);
+  }, [activeLayers, fetchMaritime]);
 
   // ── LAYER-AWARE POLLING — only poll data for active layers ──
   useEffect(() => {
@@ -1276,7 +1308,7 @@ export default function Dashboard() {
       const vesselGapMs = () => ((dataRef.current.maritime_ships?.length ?? 0) > 0 ? 10_000 : 300_000);
       const pollMaritime = () => {
         if (stopped) return;
-        fetchEndpoint('/api/maritime', d => ({ maritime_ports: d.ports, maritime_chokepoints: d.chokepoints, maritime_ships: d.ships }));
+        fetchMaritime();
         vesselTimer = setTimeout(pollMaritime, vesselGapMs());
       };
       vesselTimer = setTimeout(pollMaritime, vesselGapMs());
@@ -1290,7 +1322,15 @@ export default function Dashboard() {
       }, 300000)); // 5m — a blocklist turns over in hours, not seconds
     }
     return () => { intervals.forEach(clearInterval); stopFns.forEach(stop => stop()); };
-  }, [activeLayers, fetchEndpoint]);
+  }, [activeLayers, fetchEndpoint, fetchMaritime]);
+
+  // Re-ask for vessels when the view settles somewhere new.
+  useEffect(() => {
+    mapBoundsRef.current = mapCenter?.bounds ?? null;
+    if (!activeLayers.maritime || !mapCenter?.bounds) return;
+    const t = setTimeout(() => { void fetchMaritime(); }, 800);
+    return () => clearTimeout(t);
+  }, [mapCenter, activeLayers.maritime, fetchMaritime]);
 
   /* ── LIVE MALWARE — pushed over SSE while the layer is on ──
      Detections arrive when the C2 feeds list them rather than on a timer, so
