@@ -217,6 +217,20 @@ export const API_GROUPS: ApiGroup[] = [
         returns: ['events', 'total', 'source', 'timestamp'],
       },
       {
+        path: '/api/india/alerts',
+        method: 'GET',
+        summary: 'Current official India warnings (IMD, state SDMAs, CWC, INCOIS) from NDMA SACHET CAP alerts.',
+        returns: ['alerts', 'total', 'with_outline', 'source', 'live', 'stale', 'note', 'attribution', 'fetched_at'],
+        notes: 'Expired alerts are dropped. `polygons` are [lng, lat] rings; empty when SACHET gives no outline. `stale` is true when SACHET failed and the last answer is shown. 503 with `error` when nothing is available.',
+      },
+      {
+        path: '/api/india/quakes',
+        method: 'GET',
+        summary: 'Recent earthquakes in and around India: NCS first, USGS (M2.5+) if NCS cannot be read.',
+        returns: ['quakes', 'total', 'source', 'label', 'note', 'attribution', 'fallback_reason', 'fetched_at'],
+        notes: '`min_magnitude` (0–10). Times are UTC; NCS publishes IST.',
+      },
+      {
         path: '/api/conflict-events',
         method: 'GET',
         summary: 'Recent conflict events from ACLED or UCDP when keyed, otherwise keyless GDELT.',

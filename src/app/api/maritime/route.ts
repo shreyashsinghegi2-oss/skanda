@@ -60,6 +60,26 @@ const PORTS: { name: string; country: string; lat: number; lng: number; type: st
   { name: 'Kharg Island', country: 'IR', lat: 29.24, lng: 50.33, type: 'energy', volume: '2.0M bpd' },
   { name: 'Primorsk', country: 'RU', lat: 60.35, lng: 28.70, type: 'energy', volume: '1.6M bpd' },
 
+  // ── India: major and large private ports (positions approximate, no
+  //    throughput figures given because they change every year) ──
+  { name: 'Jawaharlal Nehru (Nhava Sheva)', country: 'IN', lat: 18.95, lng: 72.95, type: 'container' },
+  { name: 'Mumbai Port', country: 'IN', lat: 18.94, lng: 72.86, type: 'cargo' },
+  { name: 'Mundra', country: 'IN', lat: 22.74, lng: 69.70, type: 'container' },
+  { name: 'Deendayal (Kandla)', country: 'IN', lat: 23.01, lng: 70.22, type: 'cargo' },
+  { name: 'Mormugao', country: 'IN', lat: 15.41, lng: 73.80, type: 'cargo' },
+  { name: 'New Mangalore', country: 'IN', lat: 12.92, lng: 74.81, type: 'cargo' },
+  { name: 'Cochin', country: 'IN', lat: 9.96, lng: 76.26, type: 'container' },
+  { name: 'Vizhinjam', country: 'IN', lat: 8.37, lng: 76.99, type: 'container' },
+  { name: 'V.O. Chidambaranar (Tuticorin)', country: 'IN', lat: 8.76, lng: 78.20, type: 'container' },
+  { name: 'Chennai', country: 'IN', lat: 13.10, lng: 80.30, type: 'container' },
+  { name: 'Kamarajar (Ennore)', country: 'IN', lat: 13.26, lng: 80.33, type: 'cargo' },
+  { name: 'Krishnapatnam', country: 'IN', lat: 14.25, lng: 80.13, type: 'cargo' },
+  { name: 'Visakhapatnam Port', country: 'IN', lat: 17.69, lng: 83.29, type: 'cargo' },
+  { name: 'Paradip', country: 'IN', lat: 20.26, lng: 86.67, type: 'cargo' },
+  { name: 'Haldia', country: 'IN', lat: 22.03, lng: 88.08, type: 'cargo' },
+  { name: 'Kolkata (Syama Prasad Mookerjee)', country: 'IN', lat: 22.55, lng: 88.31, type: 'cargo' },
+  { name: 'Port Blair', country: 'IN', lat: 11.68, lng: 92.73, type: 'cargo' },
+
   // ── Major Naval Bases ──
   { name: 'Norfolk Naval Station', country: 'US', lat: 36.95, lng: -76.33, type: 'naval', fleet: 'US Atlantic Fleet' },
   { name: 'San Diego Naval Base', country: 'US', lat: 32.69, lng: -117.15, type: 'naval', fleet: 'US Pacific Fleet' },

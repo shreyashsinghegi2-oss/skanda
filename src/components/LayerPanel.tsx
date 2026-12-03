@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Plane, Satellite, Sun, AlertTriangle, Camera,
   CloudLightning, CloudSun, Ship, Network, Database, Ghost,
-  Flame, Tv, Radio, Mountain, Anchor, Megaphone, SlidersHorizontal, Bus
+  Flame, Tv, Radio, Mountain, Anchor, Megaphone, SlidersHorizontal, Bus, MapPin
 } from 'lucide-react';
 import StyleStudio from './StyleStudio';
 import { TERRAIN_MIN_ZOOM, type TerrainStatus } from '@/lib/map-terrain';
@@ -147,6 +147,15 @@ const LAYER_GROUPS: LayerGroupDef[] = [
       { key: 'global_incidents', label: 'Global Incidents', description: 'Live · GDELT news, place approximate', dataKey: 'gdelt' },
       { key: 'alert_pins', label: 'Live Alert Pins', dataKey: 'alert_pins' },
       { key: 'gdelt_events', label: 'GDELT Events', description: 'Live · GDELT 15-min export, machine-coded', dataKey: 'gdelt_events' },
+    ],
+  },
+  {
+    label: 'INDIA',
+    fullLabel: 'INDIA',
+    icon: MapPin,
+    layers: [
+      { key: 'india_alerts', label: 'Warnings (IMD, NDMA)', description: 'Live · official CAP alerts via SACHET', dataKey: 'india_alerts' },
+      { key: 'india_quakes', label: 'Earthquakes (NCS)', description: 'Live · NCS, USGS if NCS is down', dataKey: 'india_quakes' },
     ],
   },
   {

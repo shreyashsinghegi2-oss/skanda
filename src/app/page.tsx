@@ -387,11 +387,19 @@ export default function Dashboard() {
   const conflictStatus = conflictFeed?.label
     ? `${conflictFeed.label} · ${conflictFeed.note ?? ''}${conflictFeed.fallback_from?.length ? ` (${conflictFeed.fallback_from.join(', ').toUpperCase()} unavailable)` : ''}`
     : undefined;
+  const indiaAlertsFeed = data.india_alerts_feed as { stale?: boolean; with_outline?: number } | undefined;
+  const indiaAlertsStatus = indiaAlertsFeed
+    ? `${data.india_alerts?.length ?? 0} current, ${indiaAlertsFeed.with_outline ?? 0} mapped${indiaAlertsFeed.stale ? ' · SACHET slow, showing last answer' : ''}`
+    : undefined;
+  const indiaQuakesFeed = data.india_quakes_feed as { label?: string } | undefined;
+  const indiaQuakesStatus = indiaQuakesFeed ? `${data.india_quakes?.length ?? 0} recent · from ${indiaQuakesFeed.label}` : undefined;
   const layerLiveStatus = useMemo(() => ({
     ...(transitStatus ? { transit: transitStatus.text } : {}),
     maritime: maritimeStatus,
     ...(conflictStatus ? { conflict_events: conflictStatus } : {}),
-  }), [transitStatus, maritimeStatus, conflictStatus]);
+    ...(indiaAlertsStatus ? { india_alerts: indiaAlertsStatus } : {}),
+    ...(indiaQuakesStatus ? { india_quakes: indiaQuakesStatus } : {}),
+  }), [transitStatus, maritimeStatus, conflictStatus, indiaAlertsStatus, indiaQuakesStatus]);
   const [mapCenter, setMapCenter] = useState<{ lat: number; lng: number; bounds?: { west: number; south: number; east: number; north: number } } | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [mobilePanel, setMobilePanel] = useState<'layers'|'markets'|'intel'|'search'|'recon'|'remote'|'oi'|null>(null);
@@ -591,6 +599,8 @@ export default function Dashboard() {
     gdelt_events: false,
     conflict_zones: true,
     conflict_events: false,
+    india_alerts: false,
+    india_quakes: false,
     cf_outages: false,
     cf_attacks: false,
   });
@@ -1085,6 +1095,30 @@ export default function Dashboard() {
       return false;
     }
   }, []);
+
+  /* India layers change through the day, so they refresh while switched on. */
+  const indiaAlertsOn = !!activeLayers.india_alerts;
+  const indiaQuakesOn = !!activeLayers.india_quakes;
+  useEffect(() => {
+    if (!indiaAlertsOn) return;
+    const load = () => fetchEndpoint('/api/india/alerts', d => ({
+      india_alerts: d.alerts,
+      india_alerts_feed: { note: d.note, attribution: d.attribution, stale: d.stale, with_outline: d.with_outline },
+    }));
+    load();
+    const t = setInterval(load, 5 * 60_000);
+    return () => clearInterval(t);
+  }, [indiaAlertsOn, fetchEndpoint]);
+  useEffect(() => {
+    if (!indiaQuakesOn) return;
+    const load = () => fetchEndpoint('/api/india/quakes', d => ({
+      india_quakes: d.quakes,
+      india_quakes_feed: { label: d.label, note: d.note, attribution: d.attribution },
+    }));
+    load();
+    const t = setInterval(load, 5 * 60_000);
+    return () => clearInterval(t);
+  }, [indiaQuakesOn, fetchEndpoint]);
 
   /* ── MARITIME — viewport-aware vessel fetch ──
      Asks only for the vessels in (a padded copy of) the current view, with
