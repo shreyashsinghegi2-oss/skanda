@@ -136,6 +136,22 @@ in-memory history (trails of about the last hour).
 With neither feed live, the layer still shows the curated ports and
 chokepoints, and says so in the layer panel.
 
+### Area alerts
+
+| Variable | Default | What it does |
+|----------|---------|--------------|
+| `ALERTS_ADMIN_TOKEN` | empty (alerts off) | Bearer token every `/api/alerts` call needs. Generate with `openssl rand -hex 32`. |
+| `TELEGRAM_BOT_TOKEN` | empty | Bot token from @BotFather, for Telegram delivery. Add the bot to the chat first. |
+| `ALERTS_DATA_FILE` | `./data/alerts.json` | Where rules and the 24-hour "already notified" list are kept. Put it on a volume. |
+
+Run the check from cron, for example every 5 minutes:
+
+```bash
+curl -fsS -X POST -H "Authorization: Bearer $ALERTS_ADMIN_TOKEN" http://localhost:3000/api/alerts/check
+```
+
+Webhooks must be `https` and may not point at private or internal addresses.
+
 ### Optional keys (reserved / for higher rate limits)
 
 These are documented for completeness and forward-compatibility. The current
