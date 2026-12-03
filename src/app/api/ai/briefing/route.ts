@@ -9,11 +9,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getClientIp } from '@/lib/ssrf-guard';
 import {
-  createGeminiClient,
   rotateApiKey,
   generateBriefing,
   type IntelligenceContext,
 } from '@/lib/ai-engine';
+import { geminiLlm, llmErrorStatus, userLlm, type Llm } from '@/lib/ai-llm';
+import { ProviderError } from '@/lib/oi/providers';
 
 export const dynamic = 'force-dynamic';
 
@@ -121,10 +122,18 @@ export async function POST(
     );
   }
 
+  // A reader's own provider (X-OI-Provider / X-OI-Key / X-OI-Model) wins;
+  // the key is used for this request only and never stored.
+  const own = userLlm(request);
+  if (own && 'error' in own) {
+    return NextResponse.json({ error: own.error, code: 'BAD_PROVIDER' }, { status: 400 });
+  }
   const userKey = request.headers.get('x-gemini-key')?.trim();
-  let apiKey: string;
+  let apiKey = '';
 
-  if (userKey && userKey.length > 0) {
+  if (own) {
+    // apiKey unused: the reader's provider answers.
+  } else if (userKey && userKey.length > 0) {
     apiKey = userKey;
   } else {
     const envKeys = getEnvApiKeys();
@@ -140,6 +149,7 @@ export async function POST(
     }
     apiKey = rotateApiKey(envKeys);
   }
+  const llm: Llm = own ?? geminiLlm(apiKey);
 
   let body: BriefingRequestBody;
   try {
@@ -159,12 +169,13 @@ export async function POST(
   }
 
   try {
-    const client = createGeminiClient(apiKey);
-    const briefing = await generateBriefing(client, body.context);
+    const briefing = await generateBriefing(llm, body.context);
 
     return NextResponse.json(
       {
         briefing,
+        model: llm.model,
+        provider: llm.provider,
         generatedAt: new Date().toISOString(),
       },
       {
@@ -174,6 +185,10 @@ export async function POST(
       }
     );
   } catch (err: unknown) {
+    if (err instanceof ProviderError) {
+      const e = llmErrorStatus(err);
+      return NextResponse.json({ error: e.error, code: e.code }, { status: e.status });
+    }
     const message = err instanceof Error ? err.message : 'Unknown Gemini API error';
 
     if (message.includes('API_KEY_INVALID') || message.includes('API key not valid')) {

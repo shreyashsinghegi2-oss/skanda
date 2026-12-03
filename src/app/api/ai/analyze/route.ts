@@ -9,11 +9,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getClientIp } from '@/lib/ssrf-guard';
 import {
-  createGeminiClient,
   rotateApiKey,
   analyzeIntelligence,
   type IntelligenceContext,
 } from '@/lib/ai-engine';
+import { geminiLlm, llmErrorStatus, userLlm, type Llm } from '@/lib/ai-llm';
+import { ProviderError } from '@/lib/oi/providers';
 
 export const dynamic = 'force-dynamic';
 
@@ -127,10 +128,18 @@ export async function POST(
   }
 
   // Determine API key — user-provided header takes priority
+  // A reader's own provider (X-OI-Provider / X-OI-Key / X-OI-Model) wins;
+  // the key is used for this request only and never stored.
+  const own = userLlm(request);
+  if (own && 'error' in own) {
+    return NextResponse.json({ error: own.error, code: 'BAD_PROVIDER' }, { status: 400 });
+  }
   const userKey = request.headers.get('x-gemini-key')?.trim();
-  let apiKey: string;
+  let apiKey = '';
 
-  if (userKey && userKey.length > 0) {
+  if (own) {
+    // apiKey unused: the reader's provider answers.
+  } else if (userKey && userKey.length > 0) {
     apiKey = userKey;
   } else {
     const envKeys = getEnvApiKeys();
@@ -146,6 +155,7 @@ export async function POST(
     }
     apiKey = rotateApiKey(envKeys);
   }
+  const llm: Llm = own ?? geminiLlm(apiKey);
 
   // Parse request body
   let body: AnalyzeRequestBody;
@@ -174,13 +184,13 @@ export async function POST(
 
   // Call Gemini
   try {
-    const client = createGeminiClient(apiKey);
-    const analysis = await analyzeIntelligence(client, body.context, body.query.trim());
+    const analysis = await analyzeIntelligence(llm, body.context, body.query.trim());
 
     return NextResponse.json(
       {
         analysis,
-        model: 'gemini-2.0-flash',
+        model: llm.model,
+        provider: llm.provider,
         timestamp: new Date().toISOString(),
       },
       {
@@ -190,6 +200,10 @@ export async function POST(
       }
     );
   } catch (err: unknown) {
+    if (err instanceof ProviderError) {
+      const e = llmErrorStatus(err);
+      return NextResponse.json({ error: e.error, code: e.code }, { status: e.status });
+    }
     const message = err instanceof Error ? err.message : 'Unknown Gemini API error';
 
     // Detect specific Gemini error types

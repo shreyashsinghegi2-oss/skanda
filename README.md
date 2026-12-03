@@ -282,6 +282,15 @@ feeds and globe; no MiroFish code is used.
 
 ---
 
+## Bring your own AI key (Mistral and others)
+
+Every AI feature (OI Assist, OI Forecast, and the `/api/ai` overview, analysis and
+briefing) works with a key you supply for Mistral, OpenAI, Anthropic, Google,
+OpenRouter, Groq, DeepSeek, xAI or Qwen. Choose the engine and paste the key in
+OI's model picker. The key stays in your browser and is sent with each request
+(`X-OI-Provider`, `X-OI-Key`, optional `X-OI-Model`); the server never stores it.
+Without one, `/api/ai` uses the server's Gemini keys, or a built-in heuristic.
+
 ## Satellite imagery
 
 The **Satellite Imagery** layer (under Space) draws a NASA GIBS daily true-colour
