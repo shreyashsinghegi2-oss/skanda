@@ -14,7 +14,21 @@ afterEach(() => {
 });
 
 describe('GET /api/basemap without a tile server', () => {
-  it('serves no style and sends nobody to another map source', async () => {
+  it('sends the map to the free public basemap by default', async () => {
+    const res = await get('style');
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toBe('https://tiles.openfreemap.org/styles/dark');
+  });
+
+  it('uses another public style when told to, and ignores one that is not https', async () => {
+    vi.stubEnv('BASEMAP_FALLBACK_STYLE', 'https://maps.example.com/style.json');
+    expect((await get('style')).headers.get('location')).toBe('https://maps.example.com/style.json');
+    vi.stubEnv('BASEMAP_FALLBACK_STYLE', 'javascript:alert(1)');
+    expect((await get('style')).status).toBe(503);
+  });
+
+  it('serves no style and sends nobody to another map source when the fallback is off', async () => {
+    vi.stubEnv('BASEMAP_FALLBACK_STYLE', 'off');
     const res = await get('style');
     expect(res.status).toBe(503);
     expect(res.headers.get('location')).toBeNull();

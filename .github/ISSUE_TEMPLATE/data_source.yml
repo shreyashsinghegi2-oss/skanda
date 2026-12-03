@@ -1,0 +1,30 @@
+name: New data source
+description: Propose a feed or dataset for SKANDA
+labels: [data-source]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Source name and link
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What it provides
+      description: Coverage, update frequency, and whether it is live, delayed or curated.
+    validations:
+      required: true
+  - type: dropdown
+    id: access
+    attributes:
+      label: Access
+      options: [Keyless, Free key or account, Paid]
+    validations:
+      required: true
+  - type: input
+    id: licence
+    attributes:
+      label: Licence or terms of use
+    validations:
+      required: true

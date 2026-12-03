@@ -14,7 +14,8 @@ import style from '@/lib/basemap/dark-matter.json';
  * BASEMAP_URL is the tile server and BASEMAP_TILESET the world map on it.
  * Tile addresses carry the tileset, so a new world map gets new addresses and
  * every tile can be cached for a year. Both are required: without them every
- * request here answers 503, and the map has no basemap.
+ * request here answers 503, except the style, which redirects to a free public
+ * basemap (BASEMAP_FALLBACK_STYLE, OpenFreeMap by default; `off` disables it).
  */
 export const dynamic = 'force-dynamic';
 
@@ -27,11 +28,15 @@ const TILESET = /^[a-z0-9][a-z0-9_-]{0,63}$/i;
 const FONTSTACK = /^[A-Za-z0-9 ,-]{1,1500}$/;
 const SPRITE = /^sprite(@2x)?\.(json|png)$/;
 
+function siteHost(): string {
+  try { return new URL(process.env.NEXT_PUBLIC_SITE_URL ?? '').host || 'localhost'; } catch { return 'localhost'; }
+}
+
 /** This site's address as visitors see it. Only Host is read: Cloudflare sets it, and a forwarded header could be forged into the cached style. */
 function publicOrigin(req: Request): string {
   const host = req.headers.get('host') ?? '';
   if (LOCAL_HOST.test(host)) return `http://${host}`;
-  return `https://${HOST.test(host) ? host : 'osirisai.live'}`;
+  return `https://${HOST.test(host) ? host : siteHost()}`;
 }
 
 const MAX_ZOOM = style.sources.protomaps.maxzoom;
@@ -86,6 +91,17 @@ async function relay(url: string, contentType: string, cache: string): Promise<R
 
 const notFound = () => new NextResponse(null, { status: 404, headers: { 'Cache-Control': SHORT } });
 
+/** OpenFreeMap: free, keyless, no account. https://openfreemap.org */
+export const DEFAULT_FALLBACK_STYLE = 'https://tiles.openfreemap.org/styles/dark';
+
+/** The public style to use when no tile server is set up, or null when that is switched off. */
+export function fallbackStyle(env: Record<string, string | undefined> = process.env): string | null {
+  const raw = env.BASEMAP_FALLBACK_STYLE?.trim();
+  if (raw === 'off') return null;
+  if (!raw) return DEFAULT_FALLBACK_STYLE;
+  return /^https:\/\/[^\s]+$/.test(raw) ? raw : null;
+}
+
 export async function GET(req: Request, { params }: { params: Promise<{ path: string[] }> }) {
   const path = (await params).path.map(part => { try { return decodeURIComponent(part); } catch { return ''; } });
   const server = process.env.BASEMAP_URL?.trim().replace(/\/+$/, '');
@@ -93,6 +109,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ path: st
   const configured = !!server && /^https?:\/\//.test(server) && TILESET.test(tileset);
 
   if (!configured) {
+    // With no tile server of our own, the style comes from a free public
+    // basemap (OpenFreeMap's dark style unless BASEMAP_FALLBACK_STYLE says
+    // otherwise), so the map works out of the box. `off` turns that off.
+    const fallback = fallbackStyle();
+    if (fallback && path.length === 1 && path[0] === 'style') {
+      return NextResponse.redirect(fallback, { status: 302, headers: { 'Cache-Control': SHORT } });
+    }
     return NextResponse.json(
       { error: 'No tile server is set up: set BASEMAP_URL and BASEMAP_TILESET (see .env.example).' },
       { status: 503, headers: { 'Cache-Control': 'no-store' } },

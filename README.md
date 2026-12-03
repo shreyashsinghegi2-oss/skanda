@@ -1,68 +1,114 @@
 <div align="center">
 
-<img src="public/brand/skanda-app-icon-dark.png" alt="SKANDA emblem" width="120" />
+<img src="public/brand/skanda-banner.jpg" alt="SKANDA: Spatio-temporal Knowledge Aggregation Network for Detection and Analysis, engineered by Shreyash" width="100%" />
 
 # SKANDA
 
-### Spatio-temporal Knowledge Aggregation Network for Detection and Analysis
-
-**Engineered by Shreyash**
+**Spatio-temporal Knowledge Aggregation Network for Detection and Analysis**
 
 *Raumzeitliches Wissensaggregationsnetz zur Detektion und Analyse*
 
-[![Next.js](https://img.shields.io/badge/Next.js-16-black?style=for-the-badge&logo=next.js)](https://nextjs.org)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://typescriptlang.org)
-[![MapLibre](https://img.shields.io/badge/MapLibre_GL-GPU_Rendered-396CB2?style=for-the-badge)](https://maplibre.org)
-[![License](https://img.shields.io/badge/License-MIT-00D4FF?style=for-the-badge)](LICENSE)
+Engineered by **Shreyash**
 
-**A real-time global intelligence dashboard that aggregates live flight tracking, CCTV networks, earthquake monitoring, conflict zone mapping, and 24/7 news feeds into a single GPU-accelerated interface.**
+[![CI](https://github.com/shreyashsinghegi2-oss/skanda/actions/workflows/ci.yml/badge.svg)](https://github.com/shreyashsinghegi2-oss/skanda/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-00D4FF?style=flat-square)](LICENSE)
+[![Next.js 16](https://img.shields.io/badge/Next.js-16-0B1220?style=flat-square&logo=next.js)](https://nextjs.org)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-2D6A73?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![MapLibre GL](https://img.shields.io/badge/MapLibre_GL-WebGL-C0C6D4?style=flat-square)](https://maplibre.org)
 
-[Report Bug](https://github.com/shreyashsinghegi2-oss/skanda/issues) · [Request Feature](https://github.com/shreyashsinghegi2-oss/skanda/issues)
+A real-time, open-source geospatial intelligence platform. SKANDA fuses live aircraft, ships, satellites, earthquakes, fires, weather, conflict events, cameras, cyber signals and news on one GPU-rendered globe, and keeps every source labelled as live, delayed, curated or estimated.
+
+[Quick start](#quick-start) · [Configuration](#configuration) · [Features](#features) · [Architecture](#architecture) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 </div>
 
 ---
 
+## Highlights
+
+| Domain | What you see | Sources (keyless unless noted) |
+| --- | --- | --- |
+| **Aviation** | Commercial, private, government and military aircraft | adsb.lol, OpenSky (optional key) |
+| **Maritime** | Live AIS ships with trails and type filters, ports, chokepoints | Digitraffic (Baltic), aisstream.io (key, ends 31 Dec 2026) |
+| **24h replay** | Ships and aircraft over the last 24 hours | Recorded by SKANDA |
+| **Satellite imagery** | Daily true colour with a 60-day date slider | NASA GIBS |
+| **Space** | Satellites in orbit, solar weather | CelesTrak, NOAA SWPC |
+| **Hazards** | Earthquakes, active fires, severe weather | USGS, NASA FIRMS, NASA EONET, GDACS |
+| **India** | IMD and NDMA warnings, NCS earthquakes, major ports | NDMA SACHET, National Center for Seismology |
+| **Conflict** | Live conflict events, curated conflict zones | GDELT; ACLED or UCDP with a free key |
+| **Alerts** | Draw an area, get Telegram or webhook alerts | Your Telegram bot (optional) |
+| **Cameras** | 17,000+ public traffic and city cameras | Transport agencies worldwide |
+| **AI analysis** | Briefings and analysis with your own model | Gemini, Mistral, OpenAI and more (your key) |
+| **Cyber and OSINT** | CVEs, RECON toolkit, sanctions, wallet tracing | NVD, OpenSanctions, Shodan (optional) |
+
 ## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/taiwan-cctv.jpg" alt="SKANDA over Taipei on the Night map, with live traffic-camera previews pinned across the city and the Longmen Building rooftop feed open" width="100%">
-  <br><sub><b>Taiwan</b> — Taipei's public traffic cameras streaming live on the Night map, one feed open full-size</sub>
+  <img src="docs/screenshots/skanda-splash.png" alt="SKANDA start screen with the emblem, wordmark and full name" width="49%" />
+  <img src="docs/screenshots/skanda-hud.png" alt="SKANDA interface with the layer rail, tools and status bar" width="49%" />
 </p>
-
-<p align="center">
-  <img src="docs/screenshots/seoul-live-cctv.jpg" alt="SKANDA over Seoul in 3D terrain around Namsan Tower, with live CCTV previews and the Cheonggyecheon feed open" width="100%">
-  <br><sub><b>Seoul</b> — live CCTV in 3D terrain around Namsan Tower, with the Cheonggyecheon feed playing</sub>
-</p>
-
-<p align="center">
-  <img src="docs/screenshots/save-an-area.jpg" alt="A drawn area over mountain terrain in SKANDA, with the live cameras inside it and the Drawing Tools panel showing the saved area" width="100%">
-  <br><sub><b>Save an Area</b> — draw a region and SKANDA finds every camera inside it, ready to export as GeoJSON</sub>
-</p>
+<p align="center"><sub>Start screen and interface. These were taken in a sandbox with no basemap or live feeds, so the globe is empty here.</sub></p>
 
 ---
 
-## Overview
+## Quick start
 
-Skanda is a production-grade OSINT platform that provides situational awareness across multiple intelligence domains. Built with Next.js 16 and MapLibre GL, every data point is rendered via WebGL for 60fps performance even with thousands of concurrent entities on-screen.
+Requirements: Node.js 22 and npm.
 
-### Key Capabilities
+```bash
+git clone https://github.com/shreyashsinghegi2-oss/skanda.git
+cd skanda
+npm ci
+cp .env.example .env.local   # optional: add keys, see Configuration
+npm run dev
+```
 
-| Domain | Data Points | Sources |
-|--------|------------|---------|
-| **Aviation** | Commercial, Private, Military, Jets | OpenSky Network |
-| **Maritime** | 39 Global Ports, 10 Chokepoints | Static Naval Intel |
-| **CCTV** | 17,000+ Cameras | TfL, WSDOT, Caltrans, ODOT, MDOT, HK Transport Dept, Taiwan THB, NZTA, Rijkswaterstaat, [Public Webcams](#acknowledgements) + more |
-| **Seismic** | Real-time M2.5+ | USGS Earthquake API |
-| **Fires** | Active Hotspots | NASA FIRMS |
-| **News** | 24/7 Live Streams | 23 Global Broadcasters |
-| **Weather** | Severe Events | NASA EONET |
-| **Space** | Solar Weather, Satellites | NOAA SWPC, N2YO |
-| **Cyber** | CVE Threats, Vulnerability Scanning | NVD, Custom Scanner |
-| **Conflict** | 15 Curated Zones + the headlines that name them | Hand-kept zone list, BBC / Al Jazeera / NYT world feeds |
-| **Crypto** | BTC + ETH Wallet Tracing, OFAC SDN Match | blockstream.info, Blockscout, OpenSanctions |
-| **Sanctions** | Person / Org / Vessel SDN Search | OpenSanctions (US OFAC SDN mirror) |
-| **Telegram OSINT** | Geoparsed Posts from Public Channels | `t.me/s/<channel>` web preview |
+Open <http://localhost:3000>. Most layers work with no keys at all.
+
+### Docker
+
+```bash
+cp .env.example .env
+docker compose up -d
+```
+
+The image is a multi-stage `node:22-alpine` standalone build that runs as a non-root user. Live ships, alerts and replay need a long-running server like this one rather than serverless hosting. See [DOCKER.md](DOCKER.md) for volumes, cron jobs and ports.
+
+### Scripts
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Development server |
+| `npm run build && npm start` | Production build and server |
+| `npm test` | Unit tests (vitest) |
+| `npm run test:live` | Tests against the real upstream services |
+| `npx tsc --noEmit` | Type check |
+
+---
+
+## Configuration
+
+Everything is optional. Without any keys SKANDA still shows aircraft, Baltic ships, satellites, earthquakes, fires, weather, imagery, India warnings, GDELT conflict events, cameras and news. Keys unlock the rest. Server keys go in `.env` / `.env.local` (see [.env.example](.env.example)); AI keys are entered in the app and stay in the browser.
+
+| Variable | Unlocks | Cost | Get it |
+| --- | --- | --- | --- |
+| `BASEMAP_URL`, `BASEMAP_TILESET` | Your own vector basemap (otherwise the free OpenFreeMap dark map is used) | Free, self-hosted | [Martin](https://martin.maplibre.org) + [Protomaps](https://protomaps.com) |
+| `NEXT_PUBLIC_SITE_URL` | Correct share links and page metadata | Free | Your domain |
+| `AIS_API_KEY` | Global live ships (until 31 Dec 2026) | Free | [aisstream.io](https://aisstream.io) |
+| `AIS_DIGITRAFFIC` | Set `off` to disable the keyless Baltic feed | Free | No signup |
+| `ALERTS_ADMIN_TOKEN` | Area alerts and 24h replay recording (admin token you choose) | Free | `openssl rand -hex 32` |
+| `TELEGRAM_BOT_TOKEN` | Telegram delivery of alerts | Free | [@BotFather](https://t.me/BotFather) |
+| `ACLED_EMAIL`, `ACLED_PASSWORD` | Analyst-coded conflict events | Free account | [acleddata.com](https://acleddata.com) |
+| `UCDP_API_TOKEN`, `UCDP_VERSION` | UCDP conflict events | Free token | [ucdp.uu.se/apidocs](https://ucdp.uu.se/apidocs/) |
+| `GEMINI_API_KEY_1` … | Server default for AI briefings | Free tier | [Google AI Studio](https://aistudio.google.com/apikey) |
+| `CLOUDFLARE_API_TOKEN` | Internet outage and attack layers | Free | [Cloudflare API tokens](https://dash.cloudflare.com/profile/api-tokens) (Radar read) |
+| `SHODAN_API_KEY` | Full port-scan detail in RECON | Free account | [account.shodan.io](https://account.shodan.io) |
+| `ETHERSCAN_API_KEY`, `HELIUS_API_KEY` | Deeper Ethereum and Solana tracing | Free tier | [etherscan.io/apis](https://etherscan.io/apis), [helius.dev](https://helius.dev) |
+| `OPENSKY_CLIENT_ID`, `OPENSKY_CLIENT_SECRET` | Higher aviation rate limits | Free | [opensky-network.org](https://opensky-network.org) |
+| `SCANNER_URL`, `SCANNER_KEY` | RECON scanner backend | Self-hosted | See `.env.example` |
+| `SKANDA_GEOCODER_URL` | Street-level place search | Self-hosted | [Photon](https://github.com/komoot/photon) |
+
+**Your own AI key (Mistral and others):** open the OI panel, pick an engine such as Mistral and paste your key. It stays in your browser and is sent only with your own requests. Get a Mistral key at [console.mistral.ai](https://console.mistral.ai).
 
 ---
 
@@ -95,6 +141,8 @@ Skanda is a production-grade OSINT platform that provides situational awareness 
 │  t.me public previews                            │
 └─────────────────────────────────────────────────┘
 ```
+
+---
 
 ---
 
@@ -168,95 +216,71 @@ Run `npm test` for offline checks or `RUN_LIVE_TESTS=1 npx vitest run src/app/ap
 
 ---
 
-## Quick Start
+### Live conflict events
 
-```bash
-git clone https://github.com/shreyashsinghegi2-oss/skanda.git
-cd skanda
-npm install
-npm run dev
-```
+**Conflict Events** (under Threats) shows recent conflict events from one source, labelled on the map:
 
-Open [http://localhost:3000](http://localhost:3000)
+| Source | Needs | What it is |
+| --- | --- | --- |
+| ACLED | `ACLED_EMAIL`, `ACLED_PASSWORD` | Analyst-coded, weekly |
+| UCDP | `UCDP_API_TOKEN`, `UCDP_VERSION` | Candidate events, monthly |
+| GDELT | nothing | Machine-coded from news every 15 min; places approximate |
 
-### Docker / Self-Hosting
+ACLED is preferred, then UCDP, then GDELT. **Conflict Zones** is a separate, hand-kept list and is marked as curated. API: `GET /api/conflict-events?days=7&limit=1000&bbox=w,s,e,n`.
 
-```bash
-git clone https://github.com/shreyashsinghegi2-oss/skanda.git
-cd skanda
-cp .env.template .env     # optional — configure keys / port
-docker compose up -d
-```
+### India coverage
 
-Open [http://localhost:3000](http://localhost:3000). The image is a multi-stage
-`node:22-alpine` standalone build (~220 MB, non-root). The compose file also
-carries CasaOS app metadata (`x-casaos:`) for one-click install on
-[CasaOS](https://casaos.io). See **[DOCKER.md](DOCKER.md)** for the full Docker,
-CasaOS and API-key guide.
+The **INDIA** group in the layer panel needs no keys:
 
-**Prebuilt image (GHCR)** — skip the build and pull it directly:
+- **Warnings (IMD, NDMA):** current official CAP alerts from NDMA SACHET, the national gateway that IMD, state disaster authorities, CWC and INCOIS publish through. Alerts with an outline are drawn as areas coloured by severity. SACHET has no formal API, so SKANDA reads its public alert list. If that page changes, the layer reports an error rather than showing old data as new.
+- **Earthquakes (NCS):** recent quakes from the National Center for Seismology's public table, which includes small Indian events that global networks miss. If the table can't be read, the layer switches to USGS (M2.5+ only) and says so.
+- **Indian ports:** 17 major and large private ports are on the Maritime ports layer, marked curated, with live nearby-ship counts where AIS covers them.
 
-```bash
-docker pull ghcr.io/shreyashsinghegi2-oss/skanda:latest
-docker run -d -p 3000:3000 --env-file .env ghcr.io/shreyashsinghegi2-oss/skanda:latest
-```
+Not included: Indian traffic cameras. I found no public camera feed that allows reuse, so none were added. Live AIS around India also needs a source beyond the free Baltic feed (see Live ships).
 
-**Custom port** — the container always listens on `3000`; set `SKANDA_PORT` in
-`.env` to change the published host port (e.g. `SKANDA_PORT=3005`) without
-editing the compose file.
+APIs: `GET /api/india/alerts`, `GET /api/india/quakes?min_magnitude=0`.
 
-### Environment Variables
+### Bring your own AI key (Mistral and others)
 
-SKANDA works **partially without any API keys** — all core feeds use public,
-keyless sources. Copy [`.env.template`](.env.template) to `.env` and set only
-what you need:
+Every AI feature (OI Assist, OI Forecast, and the `/api/ai` overview, analysis and
+briefing) works with a key you supply for Mistral, OpenAI, Anthropic, Google,
+OpenRouter, Groq, DeepSeek, xAI or Qwen. Choose the engine and paste the key in
+OI's model picker. The key stays in your browser and is sent with each request
+(`X-OI-Provider`, `X-OI-Key`, optional `X-OI-Model`); the server never stores it.
+Without one, `/api/ai` uses the server's Gemini keys, or a built-in heuristic.
 
-```env
-# Published host port (container always listens on 3000). Default: 3000
-SKANDA_PORT=3000
+### Satellite imagery
 
-# RECON scanner backend (the only vars the current code reads).
-# SCANNER_KEY must match the backend's OSIRIS_KEY — generate with: openssl rand -hex 32
-SCANNER_URL=
-SCANNER_KEY=
-
-# Optional, for higher rate limits / future sources (see DOCKER.md for signup links)
-FIRMS_API_KEY=                # NASA FIRMS  — firms.modaps.eosdis.nasa.gov/api/map_key/
-OPENSKY_CLIENT_ID=            # OpenSky OAuth2 (since Mar 2025) — opensky-network.org
-OPENSKY_CLIENT_SECRET=
-N2YO_API_KEY=                 # N2YO satellites — n2yo.com (Profile → API key)
-AIS_API_KEY=                 # aisstream.io live ships (service ends 31 Dec 2026)
-AIS_DIGITRAFFIC=             # keyless Baltic AIS, on unless set to off
-```
-
-> Without `SCANNER_URL`/`SCANNER_KEY` the RECON toolkit returns `503`; every
-> other layer works out of the box. `.env` is gitignored — only the template is committed.
+The **Satellite Imagery** layer (under Space) draws a NASA GIBS daily true-colour
+composite under the map labels, with a product picker (MODIS Terra/Aqua, VIIRS
+Suomi NPP/NOAA-20, and an experimental Sentinel-2 HLS layer), a date slider over
+the last 60 days and an opacity control. No key is needed. These are daily
+composites, not live imagery, and they are separate from the orbit-tracking
+satellites layer.
 
 ---
 
-## Tech Stack
+## Tech stack
 
 | Layer | Technology |
-|-------|-----------|
-| Framework | Next.js 16 (App Router, Turbopack) |
-| Language | TypeScript 5 |
-| Map Engine | MapLibre GL JS (WebGL) |
-| Animations | Framer Motion |
-| Icons | Lucide React |
-| Styling | Custom CSS Design System |
-| Deployment | Vercel Edge Network |
+| --- | --- |
+| Framework | Next.js 16 (App Router) |
+| Language | TypeScript (strict) |
+| Map engine | MapLibre GL JS (WebGL) |
+| Tests | Vitest |
+| Animation | Framer Motion |
+| Icons | Lucide |
+| Deployment | Docker, or any Node 22 host |
 
----
-
-## Keyboard Shortcuts
+## Keyboard shortcuts
 
 | Key | Action |
-|-----|--------|
+| --- | --- |
 | `F` | Toggle flight layers |
 | `E` | Toggle earthquakes |
 | `S` | Toggle satellites |
-| `D` | Toggle day/night cycle |
-| `Escape` | Close panels |
+| `D` | Toggle day/night |
+| `Esc` | Close panels |
 
 ---
 
@@ -282,56 +306,16 @@ feeds and globe; no MiroFish code is used.
 
 ---
 
-## Live conflict events
-
-**Conflict Events** (under Threats) shows recent conflict events from one source, labelled on the map:
-
-| Source | Needs | What it is |
-| --- | --- | --- |
-| ACLED | `ACLED_EMAIL`, `ACLED_PASSWORD` | Analyst-coded, weekly |
-| UCDP | `UCDP_API_TOKEN`, `UCDP_VERSION` | Candidate events, monthly |
-| GDELT | nothing | Machine-coded from news every 15 min; places approximate |
-
-ACLED is preferred, then UCDP, then GDELT. **Conflict Zones** is a separate, hand-kept list and is marked as curated. API: `GET /api/conflict-events?days=7&limit=1000&bbox=w,s,e,n`.
-
-## India coverage
-
-The **INDIA** group in the layer panel needs no keys:
-
-- **Warnings (IMD, NDMA):** current official CAP alerts from NDMA SACHET, the national gateway that IMD, state disaster authorities, CWC and INCOIS publish through. Alerts with an outline are drawn as areas coloured by severity. SACHET has no formal API, so SKANDA reads its public alert list. If that page changes, the layer reports an error rather than showing old data as new.
-- **Earthquakes (NCS):** recent quakes from the National Center for Seismology's public table, which includes small Indian events that global networks miss. If the table can't be read, the layer switches to USGS (M2.5+ only) and says so.
-- **Indian ports:** 17 major and large private ports are on the Maritime ports layer, marked curated, with live nearby-ship counts where AIS covers them.
-
-Not included: Indian traffic cameras. I found no public camera feed that allows reuse, so none were added. Live AIS around India also needs a source beyond the free Baltic feed (see Live ships).
-
-APIs: `GET /api/india/alerts`, `GET /api/india/quakes?min_magnitude=0`.
-
-## Bring your own AI key (Mistral and others)
-
-Every AI feature (OI Assist, OI Forecast, and the `/api/ai` overview, analysis and
-briefing) works with a key you supply for Mistral, OpenAI, Anthropic, Google,
-OpenRouter, Groq, DeepSeek, xAI or Qwen. Choose the engine and paste the key in
-OI's model picker. The key stays in your browser and is sent with each request
-(`X-OI-Provider`, `X-OI-Key`, optional `X-OI-Model`); the server never stores it.
-Without one, `/api/ai` uses the server's Gemini keys, or a built-in heuristic.
-
-## Satellite imagery
-
-The **Satellite Imagery** layer (under Space) draws a NASA GIBS daily true-colour
-composite under the map labels, with a product picker (MODIS Terra/Aqua, VIIRS
-Suomi NPP/NOAA-20, and an experimental Sentinel-2 HLS layer), a date slider over
-the last 60 days and an opacity control. No key is needed. These are daily
-composites, not live imagery, and they are separate from the orbit-tracking
-satellites layer.
-
 ## Brand
 
-The SKANDA emblem, app icons and brand board are in `public/brand/` (`skanda-brand-board.jpg` is the reference). Colours: Deep Navy `#0B1220`, Electric Cyan `#00D4FF`, Titanium Silver `#C0C6D4`, Graphite `#2A2F3A`, Military Teal `#2D6A73`. Wordmark in Orbitron, subtitle in Exo 2.
+The SKANDA emblem, app icons, banner and brand board are in [`public/brand/`](public/brand). Colours: Deep Navy `#0B1220`, Electric Cyan `#00D4FF`, Titanium Silver `#C0C6D4`, Graphite `#2A2F3A`, Military Teal `#2D6A73`. Wordmark in Orbitron, subtitle in Exo 2.
+
+## Contributing
+
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md) first. Report security issues privately as described in [SECURITY.md](SECURITY.md).
 
 ## License and credits
 
-MIT — see [LICENSE](LICENSE).
+SKANDA is created and maintained by **Shreyash** ([@shreyashsinghegi2-oss](https://github.com/shreyashsinghegi2-oss)) and released under the MIT License. See [LICENSE](LICENSE).
 
-SKANDA is based on [OSIRIS](https://github.com/simplifaisoul/osiris) by simplifaisoul, released under the MIT License. The original copyright notice is kept in [LICENSE](LICENSE).
-
-Some features still call services hosted by the OSIRIS project at `osirisai.live` (the shared place search default and some camera relays). See `.env.example` to point them elsewhere or switch them off.
+SKANDA began as a fork of [OSIRIS](https://github.com/simplifaisoul/osiris) by simplifaisoul (MIT). The original copyright notice is kept in [LICENSE](LICENSE). Some camera relays still use servers run by that project; see `.env.example`.
