@@ -131,6 +131,10 @@ in-memory history (trails of about the last hour).
 |----------|---------|--------------|
 | `AIS_API_KEY` | empty | aisstream.io key for global terrestrial AIS. **aisstream.io has announced it shuts down on 31 Dec 2026, and new keys can't be created**; after that date the feed turns itself off. Get it at <https://aisstream.io/> → **API Keys**. |
 | `AIS_DIGITRAFFIC` | on | Keyless Fintraffic Digitraffic feed (Finland and the Baltic Sea, about a minute behind, CC BY 4.0). Set `off` to disable. |
+| `AIS_OPENWATERS` | on | Keyless [Open Waters AIS](https://openwaters.io/ais/) feed for the seas around India, polled every 2 minutes in five boxes of 100 square degrees. Coverage depends on community receivers and is partial; the map credits it as its terms ask. Free for personal use; commercial use needs a paid plan or a contributing receiver. Set `off` to disable. |
+| `OPENWATERS_CONTACT` | `NEXT_PUBLIC_SITE_URL` | URL or email sent in the User-Agent; Open Waters requires one. |
+| `OPENWATERS_API_KEY` | empty | Optional free personal token (raises the area per request to 400 square degrees). |
+| `OPENWATERS_BBOXES` | India | Your own areas: `minLat,minLon,maxLat,maxLon;…`, each at most 100 square degrees (400 with a token). |
 | `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` | Public address of the deployment, for page metadata and share links. |
 
 With neither feed live, the layer still shows the curated ports and

@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { ensureFeeds, feedStatuses } from '@/lib/ais/manager';
 import { VESSEL_CATEGORIES, type BBox, type Vessel, type VesselCategory } from '@/lib/ais/types';
-import { DIGITRAFFIC_ATTRIBUTION } from '@/lib/ais/digitraffic';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,7 +9,8 @@ export const dynamic = 'force-dynamic';
  *
  * Live vessels come from the AIS feeds in src/lib/ais (aisstream.io when
  * AIS_API_KEY is set, keyless Fintraffic Digitraffic for the Baltic unless
- * AIS_DIGITRAFFIC=off). Ports, naval bases and chokepoints are a CURATED list;
+ * AIS_DIGITRAFFIC=off, keyless Open Waters AIS for the seas around India
+ * unless AIS_OPENWATERS=off). Ports, naval bases and chokepoints are a CURATED list;
  * their congestion and risk figures are ESTIMATES derived from nearby vessels.
  *
  * GET /api/maritime?bbox=west,south,east,north&types=cargo,tanker&trails=1&limit=2000
@@ -290,7 +290,7 @@ export async function GET(req?: Request) {
         key_configured: keyConfigured,
         sources: feeds,
         delay_note: 'Terrestrial AIS: positions can lag by minutes and coverage far from shore is sparse.',
-        attribution: feeds.some(f => f.id === 'digitraffic') ? [DIGITRAFFIC_ATTRIBUTION] : [],
+        attribution: [...new Set(feeds.flatMap(f => f.attribution ?? []))],
       },
       labels: {
         ports: 'curated',

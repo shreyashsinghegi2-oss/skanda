@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET, clearMaritimeSnapshot } from './route';
 import { aisRuntime, ensureFeeds, stopFeeds } from '@/lib/ais/manager';
 import { DigitrafficFeed } from '@/lib/ais/digitraffic';
+import { OpenWatersFeed } from '@/lib/ais/openwaters';
 import type { VesselUpdate } from '@/lib/ais/types';
 
 /* The route reads the shared vessel store, so the tests feed the store
@@ -110,7 +111,7 @@ describe('GET /api/maritime', () => {
       this.status.connected = false;
       this.status.lastError = 'Digitraffic answered 500';
     });
-    const rt = ensureFeeds({ NODE_ENV: 'test', SKANDA_AIS_IN_TESTS: '1' } as NodeJS.ProcessEnv);
+    const rt = ensureFeeds({ NODE_ENV: 'test', SKANDA_AIS_IN_TESTS: '1', AIS_OPENWATERS: 'off' } as NodeJS.ProcessEnv);
     expect(rt.feeds).toHaveLength(1);
     await Promise.resolve();
     const res = await ask();
@@ -119,6 +120,24 @@ describe('GET /api/maritime', () => {
     expect(body.error).toMatch(/Digitraffic answered 500/);
     expect(body.ports.length).toBeGreaterThan(10);
     tick.mockRestore();
+  });
+
+  it('starts the keyless Open Waters feed by default and credits it', async () => {
+    const dt = vi.spyOn(DigitrafficFeed.prototype, 'tick').mockImplementation(async function (this: DigitrafficFeed) {
+      this.status.connected = true;
+    });
+    const ow = vi.spyOn(OpenWatersFeed.prototype, 'tick').mockImplementation(async function (this: OpenWatersFeed) {
+      this.status.connected = true;
+    });
+    const rt = ensureFeeds({ NODE_ENV: 'test', SKANDA_AIS_IN_TESTS: '1' } as NodeJS.ProcessEnv);
+    expect(rt.feeds.map(f => f.status.id)).toEqual(['digitraffic', 'openwaters']);
+    store().apply({ mmsi: 419000123, source: 'openwaters', at: Date.now(), lat: 18.9, lng: 72.8, aisType: 80 });
+    const body = await (await ask()).json();
+    expect(body.ships[0].source).toBe('openwaters');
+    expect(body.feed.attribution.join(' ')).toMatch(/Open Waters/);
+    expect(body.feed.attribution.join(' ')).toMatch(/digitraffic/);
+    dt.mockRestore();
+    ow.mockRestore();
   });
 });
 

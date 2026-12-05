@@ -345,7 +345,7 @@ export const API_GROUPS: ApiGroup[] = [
       {
         path: '/api/maritime',
         method: 'GET',
-        summary: 'Live AIS vessels (aisstream.io and/or Fintraffic Digitraffic) for a viewport, plus curated ports and chokepoints with estimated congestion.',
+        summary: 'Live AIS vessels (aisstream.io, Fintraffic Digitraffic and/or Open Waters) for a viewport, plus curated ports and chokepoints with estimated congestion.',
         params: [
           { name: 'bbox', required: false, desc: 'west,south,east,north in degrees; west > east crosses the antimeridian.' },
           { name: 'types', required: false, desc: 'Comma list of cargo, tanker, passenger, fishing, tug, military, pleasure, highspeed, special, other.' },
@@ -354,7 +354,7 @@ export const API_GROUPS: ApiGroup[] = [
         ],
         returns: ['ports', 'chokepoints', 'ships', 'total_ships', 'ships_truncated', 'feed', 'labels', 'timestamp'],
         notes: 'Answers 503 with an error key when every configured AIS feed is failing; ports and chokepoints are still in the body.',
-        env: ['AIS_API_KEY', 'AIS_DIGITRAFFIC'],
+        env: ['AIS_API_KEY', 'AIS_DIGITRAFFIC', 'AIS_OPENWATERS', 'OPENWATERS_CONTACT', 'OPENWATERS_API_KEY', 'OPENWATERS_BBOXES'],
       },
       {
         path: '/api/transit',

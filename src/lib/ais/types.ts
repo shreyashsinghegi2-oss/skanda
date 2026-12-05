@@ -7,7 +7,7 @@ export const VESSEL_CATEGORIES = [
 ] as const;
 export type VesselCategory = typeof VESSEL_CATEGORIES[number];
 
-export type AisSourceId = 'aisstream' | 'digitraffic';
+export type AisSourceId = 'aisstream' | 'digitraffic' | 'openwaters';
 
 /** One message's worth of facts about a vessel. Absent fields are unknown, not zero. */
 export interface VesselUpdate {
@@ -66,4 +66,6 @@ export interface FeedStatus {
   lastError: string | null;
   /** Set when the provider has announced an end-of-service date. */
   sunset?: string;
+  /** Credit lines the provider's terms ask us to show. */
+  attribution?: string[];
 }

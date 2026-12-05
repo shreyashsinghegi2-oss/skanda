@@ -27,7 +27,7 @@ export class DigitrafficFeed {
   private lastVesselsAt = 0;
   readonly status: FeedStatus = {
     id: 'digitraffic', label: 'Fintraffic Digitraffic', coverage: 'Finland and the Baltic Sea (keyless, about 1 minute behind)',
-    enabled: true, connected: false, lastMessageAt: null, lastError: null,
+    enabled: true, connected: false, lastMessageAt: null, lastError: null, attribution: [DIGITRAFFIC_ATTRIBUTION],
   };
 
   constructor(private readonly opts: DigitrafficOptions) {}

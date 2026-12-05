@@ -76,7 +76,7 @@ The signals that matter in a crisis are public but scattered. Ship positions, fl
 | Domain | What you see | Sources (keyless unless noted) |
 | --- | --- | --- |
 | **Aviation** | Commercial, private, government and military aircraft | adsb.lol, OpenSky (optional key) |
-| **Maritime** | Live AIS ships with trails and type filters, ports, chokepoints | Digitraffic (Baltic), aisstream.io (key) |
+| **Maritime** | Live AIS ships with trails and type filters, ports, chokepoints | Digitraffic (Baltic), Open Waters (India, partial), aisstream.io (key) |
 | **Space** | Satellites in orbit, solar weather | CelesTrak, NOAA SWPC |
 | **Satellite imagery** | Daily true colour with a 60-day date slider | NASA GIBS |
 | **Hazards** | Earthquakes, active fires, severe weather, wind and rain | USGS, NASA FIRMS, NASA EONET, GDACS, NOAA, RainViewer |
@@ -169,7 +169,7 @@ The image is a multi-stage `node:22-alpine` standalone build that runs as a non-
 
 ## Configuration
 
-Everything is optional. With no keys, SKANDA still shows aircraft, Baltic ships, satellites, earthquakes, fires, weather, imagery, India warnings, GDELT conflict events, cameras and news. Keys unlock the rest. Server keys go in `.env` / `.env.local` (see [.env.example](.env.example)). AI keys are entered in the app and stay in the browser.
+Everything is optional. With no keys, SKANDA still shows aircraft, Baltic ships, ships around India (where community receivers hear them), satellites, earthquakes, fires, weather, imagery, India warnings, GDELT conflict events, cameras and news. Keys unlock the rest. Server keys go in `.env` / `.env.local` (see [.env.example](.env.example)). AI keys are entered in the app and stay in the browser.
 
 | Variable | Unlocks | Cost | Get it |
 | --- | --- | --- | --- |
@@ -177,6 +177,9 @@ Everything is optional. With no keys, SKANDA still shows aircraft, Baltic ships,
 | `NEXT_PUBLIC_SITE_URL` | Correct share links and page metadata | Free | Your domain |
 | `AIS_API_KEY` | Global live ships (until 31 Dec 2026) | Free | [aisstream.io](https://aisstream.io) |
 | `AIS_DIGITRAFFIC` | Set `off` to disable the keyless Baltic feed | Free | No signup |
+| `AIS_OPENWATERS` | Set `off` to disable the keyless Open Waters feed for the seas around India | Free for personal use | No signup |
+| `OPENWATERS_CONTACT` | Your URL or email, sent in the User-Agent as Open Waters requires | Free | Your own |
+| `OPENWATERS_API_KEY`, `OPENWATERS_BBOXES` | Higher Open Waters limits; your own areas instead of India | Free personal token | [openwaters.io/ais](https://openwaters.io/ais/) |
 | `ALERTS_ADMIN_TOKEN` | Area alerts and 24h replay recording (admin token you choose) | Free | `openssl rand -hex 32` |
 | `TELEGRAM_BOT_TOKEN` | Telegram delivery of alerts | Free | [@BotFather](https://t.me/BotFather) |
 | `ACLED_EMAIL`, `ACLED_PASSWORD` | Analyst-coded conflict events | Free account | [acleddata.com](https://acleddata.com) |
@@ -199,7 +202,7 @@ Everything is optional. With no keys, SKANDA still shows aircraft, Baltic ships,
 flowchart LR
   subgraph Sources["Open data sources"]
     A1[ADS-B and OpenSky]
-    A2[AIS: Digitraffic, aisstream]
+    A2[AIS: Digitraffic, Open Waters, aisstream]
     A3[USGS, NCS, NDMA SACHET]
     A4[NASA GIBS, FIRMS, EONET]
     A5[GDELT, ACLED, UCDP]
@@ -282,7 +285,7 @@ Every pull request is type-checked and tested in CI.
 - [x] India coverage: official warnings, NCS earthquakes, ports
 - [x] Every AI feature on your own key (Mistral and others)
 - [ ] A worldwide free AIS source to replace aisstream.io after 31 December 2026
-- [ ] Live ship coverage around Indian waters
+- [x] Live ship coverage around Indian waters (Open Waters, keyless; partial, depends on community receivers)
 - [ ] Indian public cameras, where a reusable feed exists
 - [ ] Database-backed alerts and history for multi-instance deployments
 - [ ] Hosted public demo

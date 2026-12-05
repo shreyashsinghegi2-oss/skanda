@@ -157,3 +157,65 @@ export function parseDigitrafficVessels(raw: unknown, now: number): VesselUpdate
   }
   return out;
 }
+
+/* ── Open Waters AIS (REST) ─────────────────────────────────────────────── */
+
+/** Parse an ISO time, keeping it only when it is not in the future. */
+function seenAt(v: unknown, now: number): number {
+  const t = typeof v === 'string' ? Date.parse(v) : NaN;
+  return Number.isFinite(t) && t <= now + 60_000 ? t : now;
+}
+
+/**
+ * GET /v1/vessels — a GeoJSON FeatureCollection. Coordinates are [lon, lat];
+ * `seen` is the ISO time of the last report. Absent fields mean "not available".
+ */
+export function parseOpenWatersVessels(raw: unknown, now: number): VesselUpdate[] {
+  const features = obj(raw)?.features;
+  if (!Array.isArray(features)) return [];
+  const out: VesselUpdate[] = [];
+  for (const f of features) {
+    const fo = obj(f);
+    const p = obj(fo?.properties);
+    const coords = obj(fo?.geometry)?.coordinates;
+    const mmsi = p?.mmsi ?? fo?.id;
+    if (!p || !validMmsi(mmsi) || !Array.isArray(coords)) continue;
+    if (typeof p.kind === 'string' && p.kind !== 'vessel') continue;
+    const [lng, lat] = coords;
+    if (!validPosition(lat, lng)) continue;
+    const u: VesselUpdate = {
+      mmsi: Number(mmsi), source: 'openwaters', at: seenAt(p.seen, now),
+      lat: lat as number, lng: lng as number,
+      speed: cleanSpeed(p.sog), course: cleanCourse(p.cog), heading: cleanHeading(p.heading),
+    };
+    const ns = num(p.nav_status);
+    if (ns !== undefined && ns !== 15) u.navStatus = ns;
+    const name = cleanText(p.name);
+    if (name) u.name = name;
+    const t = num(p.type);
+    if (t !== undefined) u.aisType = t;
+    out.push(u);
+  }
+  return out;
+}
+
+/** GET /v1/vessels/{mmsi} — a Feature or a plain object. Only static facts are taken. */
+export function parseOpenWatersDetail(raw: unknown, mmsi: number, now: number): VesselUpdate | null {
+  const o = obj(raw);
+  if (!o) return null;
+  const p = obj(o.properties) ?? o;
+  const id = p.mmsi ?? o.id ?? mmsi;
+  if (!validMmsi(id) || Number(id) !== mmsi) return null;
+  const u: VesselUpdate = { mmsi, source: 'openwaters', at: now };
+  const name = cleanText(p.name);
+  if (name) u.name = name;
+  const dest = cleanText(p.destination);
+  if (dest) u.destination = dest;
+  const cs = cleanText(p.callsign ?? p.call_sign, 10);
+  if (cs) u.callSign = cs;
+  const imo = num(p.imo);
+  if (imo && imo > 0) u.imo = imo;
+  const t = num(p.type);
+  if (t !== undefined) u.aisType = t;
+  return u.name || u.destination || u.callSign || u.imo || u.aisType !== undefined ? u : null;
+}

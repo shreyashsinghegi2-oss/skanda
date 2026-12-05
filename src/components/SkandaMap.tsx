@@ -502,7 +502,12 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
         compact: true,
         // The style credits the map's makers and OSM; this credits where search
         // results and place names come from: Wikipedia, Wikidata, and GeoNames' list (CC BY 4.0).
-        customAttribution: 'Places: <a href="https://www.wikipedia.org/" target="_blank" rel="noopener noreferrer">Wikipedia</a>, <a href="https://www.wikidata.org/" target="_blank" rel="noopener noreferrer">Wikidata</a>, <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a> (CC BY 4.0)',
+        // AIS credits: Open Waters asks for its credit (and the ODbL notice for its
+        // volunteer receivers) beside any map that shows its vessels.
+        customAttribution: [
+          'Places: <a href="https://www.wikipedia.org/" target="_blank" rel="noopener noreferrer">Wikipedia</a>, <a href="https://www.wikidata.org/" target="_blank" rel="noopener noreferrer">Wikidata</a>, <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a> (CC BY 4.0)',
+          'Ships: <a href="https://openwaters.io/ais/" target="_blank" rel="noopener noreferrer">Open Waters AIS</a> (contains information from the Open Waters AIS volunteer database, <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL 1.0</a>), <a href="https://www.digitraffic.fi/en/" target="_blank" rel="noopener noreferrer">Fintraffic / digitraffic.fi</a> (CC BY 4.0)',
+        ] as string[],
       } as const,
       maxPitch: 85,
       // Basemap tiles load from our tile server, or from CARTO's cached copy when it can't deliver.
@@ -1759,7 +1764,7 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
       const fmt = (v: unknown, digits: number, unit: string) => (typeof v === 'number' && Number.isFinite(v) ? `${v.toFixed(digits)}${unit}` : '—');
       const mmsi = typeof p.mmsi === 'number' ? p.mmsi : Number(p.mmsi);
       const seen = typeof p.last_seen === 'string' ? Math.max(0, Math.round((Date.now() - Date.parse(p.last_seen)) / 60_000)) : null;
-      const sourceLabel = p.source === 'digitraffic' ? 'Fintraffic Digitraffic (CC BY 4.0)' : 'aisstream.io';
+      const sourceLabel = p.source === 'digitraffic' ? 'Fintraffic Digitraffic (CC BY 4.0)' : p.source === 'openwaters' ? 'Open Waters AIS (community, partial coverage)' : 'aisstream.io';
       popup(coords, `<div style="${pStyle}border:1px solid ${color}60;box-shadow:inset 0 0 12px ${color}15;">
         <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid ${color}40;padding-bottom:6px;margin-bottom:8px;">
           <div style="color:${color};font-size:12px;font-weight:700;letter-spacing:0.1em;">[ ${escapeHtml(type.toUpperCase())} ]</div>

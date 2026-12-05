@@ -10,6 +10,7 @@
  */
 import { AisstreamFeed } from './aisstream';
 import { DigitrafficFeed } from './digitraffic';
+import { openWatersEnabled, openWatersFromEnv } from './openwaters';
 import { MemoryVesselStore, type VesselStore } from './store';
 import type { FeedStatus, VesselUpdate } from './types';
 
@@ -49,6 +50,12 @@ export function ensureFeeds(env: NodeJS.ProcessEnv = process.env): AisRuntime {
     const f = new DigitrafficFeed({ onUpdate, userAgent: 'SKANDA/0.1' });
     f.start();
     rt.feeds.push(f);
+  }
+  if (openWatersEnabled(env)) {
+    const { feed, warnings } = openWatersFromEnv(onUpdate, env);
+    for (const w of warnings) console.warn(`[ais] OPENWATERS_BBOXES: ${w}`);
+    feed.start();
+    rt.feeds.push(feed);
   }
   rt.evictTimer = setInterval(() => rt.store.evict(Date.now()), 60_000);
   rt.evictTimer.unref?.();
