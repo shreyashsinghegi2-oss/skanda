@@ -3,7 +3,7 @@ import { GET } from './route';
 
 const SERVER = 'http://tiles.internal:3000';
 
-function get(path: string, headers: Record<string, string> = { host: 'www.osirisai.live' }) {
+function get(path: string, headers: Record<string, string> = { host: 'www.skanda.example' }) {
   const req = new Request(`http://localhost:3000/api/basemap/${path}`, { headers });
   return GET(req, { params: Promise.resolve({ path: path.split('/') }) });
 }
@@ -14,7 +14,21 @@ afterEach(() => {
 });
 
 describe('GET /api/basemap without a tile server', () => {
-  it('serves no style and sends nobody to another map source', async () => {
+  it('sends the map to the free public basemap by default', async () => {
+    const res = await get('style');
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toBe('https://tiles.openfreemap.org/styles/dark');
+  });
+
+  it('uses another public style when told to, and ignores one that is not https', async () => {
+    vi.stubEnv('BASEMAP_FALLBACK_STYLE', 'https://maps.example.com/style.json');
+    expect((await get('style')).headers.get('location')).toBe('https://maps.example.com/style.json');
+    vi.stubEnv('BASEMAP_FALLBACK_STYLE', 'javascript:alert(1)');
+    expect((await get('style')).status).toBe(503);
+  });
+
+  it('serves no style and sends nobody to another map source when the fallback is off', async () => {
+    vi.stubEnv('BASEMAP_FALLBACK_STYLE', 'off');
     const res = await get('style');
     expect(res.status).toBe(503);
     expect(res.headers.get('location')).toBeNull();
@@ -41,10 +55,10 @@ describe('GET /api/basemap with a tile server', () => {
     const res = await get('style');
     expect(res.status).toBe(200);
     const style = await res.json();
-    expect(style.sources.protomaps.tiles).toEqual(['https://www.osirisai.live/api/basemap/tiles/protomaps-20261125/{z}/{x}/{y}']);
+    expect(style.sources.protomaps.tiles).toEqual(['https://www.skanda.example/api/basemap/tiles/protomaps-20261125/{z}/{x}/{y}']);
     expect(String((vi.mocked(fetch).mock.calls[0] as unknown[])[0])).toBe(`${SERVER}/protomaps-20261125`);
-    expect(style.sprite).toBe('https://www.osirisai.live/api/basemap/sprite');
-    expect(style.glyphs).toBe('https://www.osirisai.live/api/basemap/fonts/{fontstack}/{range}');
+    expect(style.sprite).toBe('https://www.skanda.example/api/basemap/sprite');
+    expect(style.glyphs).toBe('https://www.skanda.example/api/basemap/fonts/{fontstack}/{range}');
     expect(JSON.stringify(style)).not.toMatch(/@origin@|@tileset@|cartocdn/);
   });
 
@@ -66,8 +80,8 @@ describe('GET /api/basemap with a tile server', () => {
   });
 
   it('ignores forwarded host and scheme headers, which could poison the cached style', async () => {
-    const style = await (await get('style', { host: 'www.osirisai.live', 'x-forwarded-host': 'evil.example', 'x-forwarded-proto': 'http' })).json();
-    expect(style.sprite).toBe('https://www.osirisai.live/api/basemap/sprite');
+    const style = await (await get('style', { host: 'www.skanda.example', 'x-forwarded-host': 'evil.example', 'x-forwarded-proto': 'http' })).json();
+    expect(style.sprite).toBe('https://www.skanda.example/api/basemap/sprite');
   });
 
   it('relays a tile and lets it be cached for a year', async () => {
@@ -116,7 +130,7 @@ describe('GET /api/basemap with a tile server', () => {
     const fetchMock = vi.fn(async () => new Response('{}', { headers: { 'content-type': 'application/json' } }));
     vi.stubGlobal('fetch', fetchMock);
     expect((await get('sprite@2x.json')).status).toBe(200);
-    expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toBe(`${SERVER}/sprite/osiris@2x.json`);
+    expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toBe(`${SERVER}/sprite/skanda@2x.json`);
   });
 
   it('answers 502, uncached, when the tile server is down', async () => {

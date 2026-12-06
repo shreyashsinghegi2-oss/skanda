@@ -132,7 +132,7 @@ export default function DocsClient() {
         className="pointer-events-none fixed inset-0 z-0"
         style={{
           background:
-            'radial-gradient(900px 480px at 12% -8%, rgba(212,175,55,0.07), transparent 65%), radial-gradient(760px 420px at 92% 4%, rgba(0,229,255,0.05), transparent 62%)',
+            'radial-gradient(900px 480px at 12% -8%, rgba(0,212,255,0.07), transparent 65%), radial-gradient(760px 420px at 92% 4%, rgba(0,229,255,0.05), transparent 62%)',
         }}
       />
 
@@ -144,7 +144,7 @@ export default function DocsClient() {
           <Link href="/" className="flex items-center gap-2.5 shrink-0 group">
             <svg
               viewBox="0 0 650 500"
-              className="w-6 h-6 text-[var(--gold-primary)] transition-all group-hover:drop-shadow-[0_0_10px_rgba(212,175,55,0.6)]"
+              className="w-6 h-6 text-[var(--gold-primary)] transition-all group-hover:drop-shadow-[0_0_10px_rgba(0,212,255,0.6)]"
               fill="currentColor"
               aria-hidden="true"
             >
@@ -268,7 +268,7 @@ export default function DocsClient() {
             <h1 className="text-[38px] md:text-[52px] leading-[1.05] font-bold tracking-[-0.02em] mb-5">
               <span className="text-[var(--text-heading)]">Build on the</span>
               <br />
-              <span className="bg-gradient-to-r from-[var(--gold-primary)] via-[#F0D060] to-[var(--cyan-primary)] bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-[var(--gold-primary)] via-[#7FE9FF] to-[var(--cyan-primary)] bg-clip-text text-transparent">
                 SKANDA platform
               </span>
             </h1>
@@ -405,7 +405,7 @@ docker compose up -d`}</Pre>
               {[
                 {
                   k: 'SCANNER_URL / SCANNER_KEY',
-                  v: 'Points at the separate RECON scanner backend. SCANNER_KEY must equal that backend’s OSIRIS_KEY. Leave both empty to disable RECON — /api/scanner then returns 503 by design.',
+                  v: 'Points at the separate RECON scanner backend. SCANNER_KEY must equal the key set on that backend. Leave both empty to disable RECON — /api/scanner then returns 503 by design.',
                 },
                 {
                   k: 'SDK_INGEST_KEY',
@@ -574,17 +574,10 @@ mcp_servers:
   skanda:
     url: "${origin}/api/mcp"
     headers:
-      X-OI-Provider: "anthropic"
-      X-OI-Key: "sk-ant-..."
-      X-OI-Model: "claude-haiku-4-5-20251001"
+      X-OI-Provider: "mistral"
+      X-OI-Key: "your-mistral-key"
+      X-OI-Model: "mistral-small-latest"
     timeout: 300`,
-                },
-                {
-                  label: 'Claude Code',
-                  lang: 'bash',
-                  code: `claude mcp add --transport http skanda ${origin}/api/mcp \\
-  --header "X-OI-Provider: openai" \\
-  --header "X-OI-Key: $OPENAI_API_KEY"`,
                 },
                 {
                   label: 'Cursor / JSON',
@@ -731,8 +724,6 @@ mcp_servers:
           <footer className="border-t border-white/[0.06] pt-6 pb-16 flex flex-wrap items-center gap-x-5 gap-y-2 text-[10px] font-mono text-[var(--text-muted)]">
             {[
               { href: 'https://github.com/shreyashsinghegi2-oss/skanda', label: 'GitHub' },
-              { href: 'https://discord.gg/EPaFD5FFKf', label: 'Discord' },
-              { href: 'https://x.com/soulsimplifai', label: 'X' },
               { href: 'https://github.com/shreyashsinghegi2-oss/skanda/issues', label: 'Report an issue' },
             ].map(l => (
               <a

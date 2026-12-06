@@ -1,12 +1,12 @@
 name: CI
 
-# Every pull request and every push to master is type-checked and tested
+# Every pull request and every push to main is type-checked and tested
 # before it can reach the Docker image, and the shipped dependencies are
 # checked against known advisories.
 on:
   pull_request:
   push:
-    branches: [master]
+    branches: [main]
 
 permissions:
   contents: read
@@ -29,6 +29,9 @@ jobs:
           cache: npm
 
       - run: npm ci
+
+      # The intel service has its own dependencies; its tests need them.
+      - run: npm ci --prefix intel
 
       - name: Type-check
         run: npx tsc --noEmit

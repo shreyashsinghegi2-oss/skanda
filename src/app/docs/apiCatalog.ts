@@ -160,6 +160,16 @@ export const API_GROUPS: ApiGroup[] = [
         returns: ['outages', 'total', 'source', 'timestamp'],
       },
       {
+        path: '/api/imagery',
+        method: 'GET',
+        summary: 'NASA GIBS satellite imagery products (MODIS, VIIRS, Sentinel-2 HLS) and XYZ tile URLs for a day. Keyless; daily composites, not live.',
+        params: [
+          { name: 'product', desc: 'Product id from the list, e.g. viirs-noaa20. Omit to list products.', example: 'viirs-noaa20' },
+          { name: 'date', desc: 'Day as YYYY-MM-DD (UTC). Defaults to yesterday, the newest complete day.', example: '2026-12-02' },
+        ],
+        returns: ['products | tiles', 'date', 'maxzoom', 'partial', 'attribution'],
+      },
+      {
         path: '/api/sentinel',
         method: 'GET',
         summary: 'Sentinel satellite imagery scenes covering a point.',
@@ -205,6 +215,27 @@ export const API_GROUPS: ApiGroup[] = [
         method: 'GET',
         summary: 'Geocoded world events from the GDELT project.',
         returns: ['events', 'total', 'source', 'timestamp'],
+      },
+      {
+        path: '/api/india/alerts',
+        method: 'GET',
+        summary: 'Current official India warnings (IMD, state SDMAs, CWC, INCOIS) from NDMA SACHET CAP alerts.',
+        returns: ['alerts', 'total', 'with_outline', 'source', 'live', 'stale', 'note', 'attribution', 'fetched_at'],
+        notes: 'Expired alerts are dropped. `polygons` are [lng, lat] rings; empty when SACHET gives no outline. `stale` is true when SACHET failed and the last answer is shown. 503 with `error` when nothing is available.',
+      },
+      {
+        path: '/api/india/quakes',
+        method: 'GET',
+        summary: 'Recent earthquakes in and around India: NCS first, USGS (M2.5+) if NCS cannot be read.',
+        returns: ['quakes', 'total', 'source', 'label', 'note', 'attribution', 'fallback_reason', 'fetched_at'],
+        notes: '`min_magnitude` (0–10). Times are UTC; NCS publishes IST.',
+      },
+      {
+        path: '/api/conflict-events',
+        method: 'GET',
+        summary: 'Recent conflict events from ACLED or UCDP when keyed, otherwise keyless GDELT.',
+        returns: ['events', 'total', 'source', 'label', 'note', 'attribution', 'fetched_at', 'fallback_from', 'sources'],
+        notes: '`days` (1–30, default 7), `limit` (1–3000, default 1000), optional `bbox=w,s,e,n`. `source` names the dataset that answered and `fallback_from` any preferred one that failed. 503 with `error` when none answers.',
       },
       {
         path: '/api/country-risk',
@@ -314,9 +345,16 @@ export const API_GROUPS: ApiGroup[] = [
       {
         path: '/api/maritime',
         method: 'GET',
-        summary: 'Ports, chokepoints, and vessel positions.',
-        returns: ['ports', 'chokepoints', 'ships', 'total_ports', 'total_chokepoints', 'total_ships', 'timestamp'],
-        env: ['AIS_API_KEY'],
+        summary: 'Live AIS vessels (aisstream.io, Fintraffic Digitraffic and/or Open Waters) for a viewport, plus curated ports and chokepoints with estimated congestion.',
+        params: [
+          { name: 'bbox', required: false, desc: 'west,south,east,north in degrees; west > east crosses the antimeridian.' },
+          { name: 'types', required: false, desc: 'Comma list of cargo, tanker, passenger, fishing, tug, military, pleasure, highspeed, special, other.' },
+          { name: 'trails', required: false, desc: '1 to include each vessel\'s recent track as [lng, lat, epoch ms] points.' },
+          { name: 'limit', required: false, desc: 'Most vessels to return (default 2000, max 5000; 0 for places only).' },
+        ],
+        returns: ['ports', 'chokepoints', 'ships', 'total_ships', 'ships_truncated', 'feed', 'labels', 'timestamp'],
+        notes: 'Answers 503 with an error key when every configured AIS feed is failing; ports and chokepoints are still in the body.',
+        env: ['AIS_API_KEY', 'AIS_DIGITRAFFIC', 'AIS_OPENWATERS', 'OPENWATERS_CONTACT', 'OPENWATERS_API_KEY', 'OPENWATERS_BBOXES'],
       },
       {
         path: '/api/transit',
@@ -550,7 +588,7 @@ export const API_GROUPS: ApiGroup[] = [
         returns: ['detail', 'hint', 'failed', 'error'],
         env: ['SCANNER_URL', 'SCANNER_KEY'],
         notes:
-          'Returns 503 when `SCANNER_URL` / `SCANNER_KEY` are unset — that is the supported way to disable RECON. `SCANNER_KEY` must equal the backend’s `OSIRIS_KEY`.',
+          'Returns 503 when `SCANNER_URL` / `SCANNER_KEY` are unset — that is the supported way to disable RECON. `SCANNER_KEY` must equal the key set on the scanner backend.',
       },
     ],
   },
@@ -732,7 +770,7 @@ export const API_GROUPS: ApiGroup[] = [
       {
         path: '/api/mcp',
         method: 'POST',
-        summary: 'OI and live SKANDA intelligence as an MCP server (Streamable HTTP, stateless) for agents such as Hermes, Claude and Cursor.',
+        summary: 'OI and live SKANDA intelligence as an MCP server (Streamable HTTP, stateless) for agents such as Hermes and Cursor.',
         returns: ['jsonrpc', 'id', 'result'],
         headers: { Accept: 'application/json, text/event-stream', 'X-OI-Provider': 'openai', 'X-OI-Key': '$YOUR_MODEL_KEY' },
         notes: 'Tools: `oi_predict`, `oi_get_run`, `oi_ask`, `oi_inject`, `oi_cancel`, `oi_info`, and the free `skanda_world_brief`, `skanda_markets` and `skanda_trending`, which need no key. A call that waits on a forecast streams progress notifications when the client accepts SSE. Protocol versions 2025-06-18, 2025-03-26 and 2024-11-05.',

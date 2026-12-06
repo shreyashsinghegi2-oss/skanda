@@ -7,7 +7,7 @@
  *
  *   • the SKANDA geocoder, through /api/geosearch and lib/geocoder.ts: the
  *     deployment's own (SKANDA_GEOCODER_URL) or, for a copy that runs none,
- *     the one osirisai.live shares. It searches OpenStreetMap data, with
+ *     another deployment's shared search when SHARED_SEARCH_URL names one. It searches OpenStreetMap data, with
  *     streets and addresses, biased toward where the map is looking;
  *   • when that cannot answer, Wikipedia and Wikidata, asked straight from the browser with
  *     no key. Wikipedia is typo tolerant and ranked by how much each place is

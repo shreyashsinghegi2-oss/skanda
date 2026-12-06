@@ -47,6 +47,10 @@ interface SatelliteRow {
   noradId?: string;
 }
 import 'maplibre-gl/dist/maplibre-gl.css';
+import { CATEGORY_COLORS, escapeHtml, visibleCategories } from '@/lib/ais/status';
+import ImageryBar from '@/components/ImageryBar';
+import ReplayBar from '@/components/ReplayBar';
+import { AIRCRAFT_ART, AIRCRAFT_PX, OVERLAYS_BY_LAYER, addIconOverlays, aircraftPixels, iconId, installMapIcons, loadArt } from '@/lib/map-icons';
 
 /**
  * Layers with their own click handlers. The satellite pick and the transit
@@ -56,7 +60,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 const CLICKABLE_LAYERS: ReadonlySet<string> = new Set(['conflict-icons','cctv-dots','eq-circles','fires-heat',
   'gdelt-dots','weather-dots','infra-dots','maritime-dots','choke-dots','news-dots',
   'balloon-dots','rad-dots','ship-dots','sweep-device-dots','scan-targets-dots',
-  'sdk-sea','sdk-air','sdk-intel','malware-dots','cyber-heads','gdelt-events-dots',
+  'sdk-sea','sdk-air','sdk-intel','malware-dots','cyber-heads','gdelt-events-dots','conflict-event-dots','india-alert-fill','india-quake-dots',
   'cf-outage-dots','cf-attack-dots','flight-dots','military-dots','jet-dots','private-dots','alert-pin-dots',
   'transit-coverage-dots','fl-commercial','fl-private','fl-jets','fl-military','sel-ac-icon']);
 
@@ -100,6 +104,18 @@ const SAT_FLIGHT_MIN_ZOOM = 3;
 const SAT_FLIGHT_MAX_ZOOM = 4.5;
 /** A first live fix later than this leaves the camera alone: the operator may have moved on. */
 const SAT_FLIGHT_REDIRECT_MS = 3000;
+
+/** /api/conflict-events rows and feed label, as the page stores them. */
+interface ConflictEventWire {
+  lat: number; lng: number; kind: string; place: string; country: string; actors: string;
+  date: string; fatalities: number | null; source: string; url?: string;
+}
+interface ConflictFeedWire { label: string; note: string; attribution: string }
+interface IndiaAlertWire {
+  event: string; severity: string; headline: string; area: string; sender: string; expires: string;
+  polygons: [number, number][][];
+}
+interface IndiaQuakeWire { lat: number; lng: number; magnitude: number; depth_km: number | null; time: string; region: string; place: string }
 
 interface SkandaMapProps {
   data: any;
@@ -264,6 +280,14 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
   const alertPinsRef = useRef<AlertPinFeature[]>([]);
   const openAlertPinRef = useRef<((id: string) => void) | null>(null);
   const [mapReady, setMapReady] = useState(false);
+  /** The aircraft artwork, once loaded; the markers are redrawn with it. */
+  const planeArtRef = useRef<HTMLImageElement | null>(null);
+  const [planeArtReady, setPlaneArtReady] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void loadArt(AIRCRAFT_ART).then(img => { if (live && img) { planeArtRef.current = img; setPlaneArtReady(true); } });
+    return () => { live = false; };
+  }, []);
 
   // Do not replay an earlier explicit zoom request after theme/retry remounts.
   const lastTerrainFocus = useRef(terrainFocus);
@@ -374,28 +398,11 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
   }, []);
   const drawingCoordsRef = useRef<number[][]>([]);
 
-  // Create aircraft icon on canvas (for WebGL symbol layer)
+  // Aircraft markers: the SKANDA aircraft artwork in each category's colour
+  // (the arrow shape until the artwork has loaded; see lib/map-icons).
   const createIcon = useCallback((map: maplibregl.Map, id: string, color: string, size: number) => {
     if (map.hasImage(id)) return;
-    const canvas = document.createElement('canvas');
-    canvas.width = size; canvas.height = size;
-    const ctx = canvas.getContext('2d')!;
-    const cx = size / 2, cy = size / 2;
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.moveTo(cx, cy - size * 0.4);
-    ctx.lineTo(cx - size * 0.12, cy + size * 0.1);
-    ctx.lineTo(cx - size * 0.4, cy + size * 0.2);
-    ctx.lineTo(cx - size * 0.4, cy + size * 0.3);
-    ctx.lineTo(cx - size * 0.12, cy + size * 0.15);
-    ctx.lineTo(cx, cy + size * 0.35);
-    ctx.lineTo(cx + size * 0.12, cy + size * 0.15);
-    ctx.lineTo(cx + size * 0.4, cy + size * 0.3);
-    ctx.lineTo(cx + size * 0.4, cy + size * 0.2);
-    ctx.lineTo(cx + size * 0.12, cy + size * 0.1);
-    ctx.closePath();
-    ctx.fill();
-    map.addImage(id, { width: size, height: size, data: new Uint8Array(ctx.getImageData(0, 0, size, size).data) });
+    map.addImage(id, { width: size, height: size, data: aircraftPixels(color, planeArtRef.current, size) }, { pixelRatio: 2 });
   }, []);
 
   const createDot = useCallback((map: maplibregl.Map, id: string, color: string, size: number) => {
@@ -462,8 +469,8 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
     if (!containerRef.current || mapRef.current) return;
     
     /* CARTO's Dark Matter over the OpenStreetMap world map, from our own tile
-       server through /api/basemap. CARTO, the previous source, refuses
-       osirisai.live; its cached tiles stand in when our server can't deliver. */
+       server through /api/basemap. CARTO's cached tiles stand in when our
+       server can't deliver. */
     const origin = window.location.origin;
     const styleUrl = `${origin}/api/basemap/style`;
 
@@ -487,7 +494,12 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
         compact: true,
         // The style credits the map's makers and OSM; this credits where search
         // results and place names come from: Wikipedia, Wikidata, and GeoNames' list (CC BY 4.0).
-        customAttribution: 'Places: <a href="https://www.wikipedia.org/" target="_blank" rel="noopener noreferrer">Wikipedia</a>, <a href="https://www.wikidata.org/" target="_blank" rel="noopener noreferrer">Wikidata</a>, <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a> (CC BY 4.0)',
+        // AIS credits: Open Waters asks for its credit (and the ODbL notice for its
+        // volunteer receivers) beside any map that shows its vessels.
+        customAttribution: [
+          'Places: <a href="https://www.wikipedia.org/" target="_blank" rel="noopener noreferrer">Wikipedia</a>, <a href="https://www.wikidata.org/" target="_blank" rel="noopener noreferrer">Wikidata</a>, <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a> (CC BY 4.0)',
+          'Ships: <a href="https://openwaters.io/ais/" target="_blank" rel="noopener noreferrer">Open Waters AIS</a> (contains information from the Open Waters AIS volunteer database, <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL 1.0</a>), <a href="https://www.digitraffic.fi/en/" target="_blank" rel="noopener noreferrer">Fintraffic / digitraffic.fi</a> (CC BY 4.0)',
+        ] as string[],
       } as const,
       maxPitch: 85,
       // Basemap tiles load from our tile server, or from CARTO's cached copy when it can't deliver.
@@ -547,11 +559,11 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
       const flightMil = boot.flightMilitary;
 
       // Create icons — SKANDA Unified Palette
-      createIcon(map, 'plane-cyan', flightCom, 24);   
-      createIcon(map, 'plane-green', flightPriv, 24);   
-      createIcon(map, 'plane-pink', flightGov, 24);    
-      createIcon(map, 'plane-red', flightMil, 24);     
-      createIcon(map, 'plane-grey', boot.flightUnknown, 24);
+      createIcon(map, 'plane-cyan', flightCom, AIRCRAFT_PX);   
+      createIcon(map, 'plane-green', flightPriv, AIRCRAFT_PX);   
+      createIcon(map, 'plane-pink', flightGov, AIRCRAFT_PX);    
+      createIcon(map, 'plane-red', flightMil, AIRCRAFT_PX);     
+      createIcon(map, 'plane-grey', boot.flightUnknown, AIRCRAFT_PX);
       createDot(map, 'dot-gold', isGhost ? phantomPurple : '#D4AF37', 8);
       createDot(map, 'dot-red', isGhost ? phantomPurple : '#D32F2F', 10);
       createDot(map, 'dot-orange', isGhost ? phantomPurple : '#E65100', 10);
@@ -559,37 +571,17 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
       createDot(map, 'dot-fire', isGhost ? phantomPurple : '#E65100', 10);
       createDot(map, 'dot-cctv', cameraColor, 10);
 
-      const sources = ['flights','military','jets','private-fl','satellites','earthquakes','gdelt','day-night','cctv','fires','weather','infrastructure','maritime','maritime-choke','maritime-ships','live-news','conflict-zones', 'war-alerts-targets', 'war-alerts-lines', 'balloons', 'radiation', 'ip-sweep-devices', 'ip-sweep-pulse', 'ip-sweep-connections', 'scan-targets', 'sdk-entities', 'sdk-links', 'malware-nodes', 'malware-new', 'cyber-heads', 'gdelt-events', 'cf-outages', 'cf-attacks', 'alert-pins', 'cctv-picked'];
+      const sources = ['flights','military','jets','private-fl','satellites','earthquakes','gdelt','day-night','cctv','fires','weather','infrastructure','maritime','maritime-choke','maritime-ships','maritime-trails','live-news','conflict-zones', 'war-alerts-targets', 'war-alerts-lines', 'balloons', 'radiation', 'ip-sweep-devices', 'ip-sweep-pulse', 'ip-sweep-connections', 'scan-targets', 'sdk-entities', 'sdk-links', 'malware-nodes', 'malware-new', 'cyber-heads', 'gdelt-events', 'conflict-events', 'india-alerts', 'india-quakes', 'cf-outages', 'cf-attacks', 'alert-pins', 'cctv-picked'];
       sources.forEach(s => map.addSource(s, { type: 'geojson', data: EMPTY_FC }));
 
       // ── FLIGHT ROUTE VISUALIZATION SOURCES & LAYERS ──
 
-      // Warning icon generator (parameterized — eliminates 3x copy-paste)
-      const createWarningIcon = (id: string, color: string) => {
-        const s = 20;
-        const c = document.createElement('canvas');
-        c.width = s; c.height = s;
-        const ctx = c.getContext('2d')!;
-        ctx.fillStyle = color;
-        ctx.beginPath();
-        ctx.moveTo(s/2, 1);
-        ctx.lineTo(s - 1, s - 1);
-        ctx.lineTo(1, s - 1);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = '#000';
-        ctx.font = 'bold 11px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('!', s/2, s - 4);
-        map.addImage(id, { width: s, height: s, data: new Uint8Array(ctx.getImageData(0, 0, s, s).data) });
-      };
-      createWarningIcon('warn-icon', '#D32F2F');
-      createWarningIcon('warn-orange', '#E65100');
-      createWarningIcon('warn-yellow', '#F9A825');
+      // SKANDA's own icons: conflict zones, ships and the badges over point layers.
+      installMapIcons(map);
 
       map.addLayer({ id: 'conflict-icons', type: 'symbol', source: 'conflict-zones', layout: {
-        'icon-image': ['match', ['get','severity'], 'war','warn-icon', 'high','warn-orange', 'warn-yellow'],
-        'icon-size': ['interpolate',['linear'],['zoom'], 1,0.6, 4,0.8, 8,1],
+        'icon-image': ['match', ['get','severity'], 'war',iconId('conflict-war'), 'high',iconId('conflict-high'), iconId('conflict-elevated')],
+        'icon-size': ['interpolate',['linear'],['zoom'], 1,0.4, 4,0.5, 8,0.65],
         'icon-allow-overlap': true,
         'text-field': ['get','label'],
         'text-size': ['interpolate',['linear'],['zoom'], 1,7, 4,9, 8,11],
@@ -638,7 +630,7 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
         'text-offset': [0, 1.8], 'text-max-width': 12, 'text-allow-overlap': false,
       }, paint: { 'text-color': cameraColor, 'text-halo-color': '#000000', 'text-halo-width': 1.5, 'text-opacity': 0.8 }});
       // CCTV — the cameras open on the camera wall: a ring, and the number of their tile
-      const picked = bootStyle.getPropertyValue('--gold-primary').trim() || '#D4AF37';
+      const picked = bootStyle.getPropertyValue('--gold-primary').trim() || '#00D4FF';
       map.addLayer({ id: 'cctv-picked-ring', type: 'circle', source: 'cctv-picked', paint: {
         'circle-radius': ['interpolate',['linear'],['zoom'], 1,7, 5,9, 10,13, 14,17],
         'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-width': 2, 'circle-stroke-color': picked,
@@ -727,6 +719,32 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
         'circle-stroke-width': 1,
         'circle-stroke-color': '#000000',
         'circle-stroke-opacity': 0.6,
+      }});
+
+      /* ── India: official warnings (outlined areas) and NCS earthquakes ── */
+      const SEVERITY_COLOR: maplibregl.ExpressionSpecification = ['match', ['get','severity'],
+        'Extreme','#D50000', 'Severe','#FF6D00', 'Moderate','#FFD600', 'Minor','#64DD17', '#90A4AE'];
+      map.addLayer({ id: 'india-alert-fill', type: 'fill', source: 'india-alerts', paint: {
+        'fill-color': SEVERITY_COLOR, 'fill-opacity': 0.18,
+      }});
+      map.addLayer({ id: 'india-alert-line', type: 'line', source: 'india-alerts', paint: {
+        'line-color': SEVERITY_COLOR, 'line-width': 1.2, 'line-opacity': 0.8,
+      }});
+      map.addLayer({ id: 'india-quake-dots', type: 'circle', source: 'india-quakes', paint: {
+        'circle-radius': ['interpolate',['linear'],['get','magnitude'], 1,3, 3,5, 5,10, 7,18],
+        'circle-color': ['interpolate',['linear'],['get','magnitude'], 2,'#FFEB3B', 4,'#FF9800', 6,'#F44336'],
+        'circle-opacity': 0.75, 'circle-stroke-width': 1, 'circle-stroke-color': '#000000', 'circle-stroke-opacity': 0.6,
+      }});
+
+      /* ── Live conflict events (ACLED, UCDP or GDELT): sized by reported
+         deaths where the source counts them, coloured by source. ── */
+      map.addLayer({ id: 'conflict-event-dots', type: 'circle', source: 'conflict-events', paint: {
+        'circle-radius': ['interpolate',['linear'],['coalesce',['get','fatalities'],0], 0,3.5, 5,5, 25,8, 100,12],
+        'circle-color': ['match',['get','source'], 'acled','#FF5252', 'ucdp','#FF9100', '#FFD740'],
+        'circle-opacity': 0.8,
+        'circle-stroke-width': 1,
+        'circle-stroke-color': '#000000',
+        'circle-stroke-opacity': 0.7,
       }});
 
       /* ── Cloudflare Radar — internet outages (country-scoped) ── */
@@ -1032,18 +1050,32 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
         'line-opacity': ['interpolate',['linear'],['zoom'], 1, 0.3, 5, 0.45, 10, 0.7],
       }});
 
-      // Maritime Ships (moving entities) — ocean teal family
-      map.addLayer({ id: 'ship-dots', type: 'circle', source: 'maritime-ships', paint: {
-        'circle-radius': ['interpolate',['linear'],['zoom'], 1,2, 5,4, 10,6],
-        'circle-color': ['match', ['get','type'], 'military','#D32F2F', 'tanker','#E65100', 'cargo','#26C6DA', '#B0BEC5'],
-        'circle-opacity': 0.75,
+      // Maritime Ships — live AIS. White SDF icons tinted per vessel category:
+      // an arrow along course/heading when known, a dot when the vessel
+      // reports neither. Trails are a separate line source under them.
+      const shipColor: maplibregl.ExpressionSpecification = ['match', ['get', 'type'],
+        ...Object.entries(CATEGORY_COLORS).flatMap(([k, v]) => [k, v]), '#B0BEC5'] as unknown as maplibregl.ExpressionSpecification;
+      map.addLayer({ id: 'ship-trails', type: 'line', source: 'maritime-trails', minzoom: 5, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: {
+        'line-color': shipColor,
+        'line-width': ['interpolate', ['linear'], ['zoom'], 5, 0.8, 10, 1.8],
+        'line-opacity': ['interpolate', ['linear'], ['zoom'], 5, 0.25, 9, 0.55],
       }});
-      map.addLayer({ id: 'ship-label', type: 'symbol', source: 'maritime-ships', minzoom: 5, layout: {
-        'text-field': ['get','name'], 'text-size': 9, 'text-font': ['Noto Sans Regular'],
-        'text-offset': [0, 1.2], 'text-allow-overlap': false,
-      }, paint: { 'text-color': ['match', ['get','type'], 'military','#D32F2F', 'tanker','#E65100', 'cargo','#26C6DA', '#B0BEC5'], 'text-halo-color': '#000', 'text-halo-width': 1 }});
+      map.addLayer({ id: 'ship-dots', type: 'symbol', source: 'maritime-ships', layout: {
+        'icon-image': ['case', ['has', 'rot'], iconId('ship-underway'), iconId('ship-stationary')],
+        'icon-rotate': ['coalesce', ['get', 'rot'], 0],
+        'icon-rotation-alignment': 'map',
+        'icon-size': ['interpolate', ['linear'], ['zoom'], 1, 0.28, 5, 0.42, 10, 0.65],
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true,
+      }, paint: { 'icon-color': shipColor, 'icon-opacity': 0.9 }});
+      map.addLayer({ id: 'ship-label', type: 'symbol', source: 'maritime-ships', minzoom: 7, layout: {
+        'text-field': ['coalesce', ['get', 'name'], ''], 'text-size': 9, 'text-font': ['Noto Sans Regular'],
+        'text-offset': [0, 1.3], 'text-allow-overlap': false,
+      }, paint: { 'text-color': shipColor, 'text-halo-color': '#000', 'text-halo-width': 1 }});
 
 
+      // Icons over the point layers, added last so they draw on top.
+      addIconOverlays(map);
       setMapReady(true);
       // 'load' means the style parsed; 'idle' means the tiles are drawn.
       // The splash waits for the second, so it lifts onto a finished globe.
@@ -1342,6 +1374,63 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
       </div>`);
     });
 
+    // ── India warning ──
+    map.on('click', 'india-alert-fill', e => {
+      if (!e.features?.length) return;
+      const p = e.features[0].properties as Record<string, string>;
+      popup([e.lngLat.lng, e.lngLat.lat], `
+      <div style="${pStyle}border:1px solid #FF6D0066;min-width:240px;max-width:320px;">
+        <div style="color:#FF6D00;font-size:10px;font-weight:700;letter-spacing:0.15em;margin-bottom:6px;">${htmlEsc(p.event || 'WARNING')} · ${htmlEsc(p.severity)}</div>
+        <div style="color:#E8E6E0;font-size:12px;font-weight:600;margin-bottom:8px;line-height:1.35;">${htmlEsc(p.headline)}</div>
+        <div style="display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:10px;color:#9B978E;">
+          <span style="opacity:0.6;">Area</span><span style="color:#E8E6E0;">${htmlEsc(p.area)}</span>
+          <span style="opacity:0.6;">Issued by</span><span style="color:#E8E6E0;">${htmlEsc(p.sender)}</span>
+          <span style="opacity:0.6;">Until</span><span style="color:#E8E6E0;">${htmlEsc(p.expires)}</span>
+        </div>
+        <div style="margin-top:8px;font-size:9px;color:#5C5A54;">Official CAP alert via NDMA SACHET</div>
+      </div>`);
+    });
+
+    // ── India earthquake ──
+    map.on('click', 'india-quake-dots', e => {
+      if (!e.features?.length) return;
+      const p = e.features[0].properties as Record<string, string>;
+      const coords = (e.features[0].geometry as GeoJSON.Point).coordinates as [number, number];
+      popup(coords, `
+      <div style="${pStyle}border:1px solid #FF980066;min-width:220px;">
+        <div style="color:#FF9800;font-size:12px;font-weight:700;margin-bottom:6px;">M${htmlEsc(p.magnitude)} · ${htmlEsc(p.region || p.place)}</div>
+        <div style="display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:10px;color:#9B978E;">
+          <span style="opacity:0.6;">Where</span><span style="color:#E8E6E0;">${htmlEsc(p.place)}</span>
+          <span style="opacity:0.6;">Depth</span><span style="color:#E8E6E0;">${p.depth_km === '' || p.depth_km == null ? '—' : `${htmlEsc(p.depth_km)} km`}</span>
+          <span style="opacity:0.6;">Time (UTC)</span><span style="color:#E8E6E0;">${htmlEsc(String(p.time).slice(0, 16).replace('T', ' '))}</span>
+        </div>
+        <div style="margin-top:8px;font-size:9px;color:#5C5A54;">${htmlEsc(p.note)}</div>
+      </div>`);
+    });
+
+    // ── Live conflict event ──
+    map.on('click', 'conflict-event-dots', e => {
+      if (!e.features?.length) return;
+      const p = e.features[0].properties as any;
+      const coords = (e.features[0].geometry as any).coordinates;
+      const accent = p.source === 'acled' ? '#FF5252' : p.source === 'ucdp' ? '#FF9100' : '#FFD740';
+      const src = urlSafe(p.url);
+      const deaths = p.fatalities === null || p.fatalities === undefined || p.fatalities === '' ? '—' : htmlEsc(p.fatalities);
+      popup(coords, `
+      <div style="${pStyle}border:1px solid ${accent}66;min-width:240px;">
+        <div style="color:${accent};font-size:10px;font-weight:700;letter-spacing:0.15em;margin-bottom:8px;">${htmlEsc(p.kind)}</div>
+        <div style="color:#E8E6E0;font-size:12px;font-weight:700;margin-bottom:8px;">${htmlEsc(p.place || p.country || 'Event')}</div>
+        <div style="display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:10px;color:#9B978E;">
+          ${p.actors ? `<span style="opacity:0.6;">Actors</span><span style="color:#E8E6E0;">${htmlEsc(p.actors)}</span>` : ''}
+          <span style="opacity:0.6;">Deaths</span><span style="color:#E8E6E0;">${deaths}</span>
+          <span style="opacity:0.6;">Country</span><span style="color:#E8E6E0;">${htmlEsc(p.country || '—')}</span>
+          <span style="opacity:0.6;">Date</span><span style="color:#E8E6E0;">${htmlEsc(String(p.date).slice(0, 16).replace('T', ' '))}</span>
+        </div>
+        <div style="margin-top:8px;font-size:9px;color:#5C5A54;line-height:1.4;">${htmlEsc(p.note || '')}</div>
+        ${src !== '#' ? `<a href="${src}" target="_blank" rel="noopener noreferrer" style="${linkStyle}color:${accent};border:1px solid ${accent}66;background:${accent}1a;">SOURCE ARTICLE</a>` : ''}
+      </div>`);
+    });
+
     // ── Cloudflare Radar: internet outage ──
     map.on('click', 'cf-outage-dots', e => {
       if (!e.features?.length) return;
@@ -1520,7 +1609,7 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
     });
 
     // ── Generic hover for clickables ──
-    ['conflict-icons','cctv-dots','eq-circles','fires-heat','gdelt-dots','weather-dots','infra-dots','maritime-dots','choke-dots','news-dots','balloon-dots','rad-dots','ship-dots','sweep-device-dots','scan-targets-dots','sdk-sea','sdk-sea-glow','sdk-sea-atmo','sdk-air','sdk-air-glow','sdk-air-atmo','sdk-intel','sdk-intel-glow','sdk-intel-atmo','malware-dots','cyber-heads','gdelt-events-dots','cf-outage-dots','cf-attack-dots','alert-pin-dots'].forEach(layer => {
+    ['conflict-icons','cctv-dots','eq-circles','fires-heat','gdelt-dots','weather-dots','infra-dots','maritime-dots','choke-dots','news-dots','balloon-dots','rad-dots','ship-dots','sweep-device-dots','scan-targets-dots','sdk-sea','sdk-sea-glow','sdk-sea-atmo','sdk-air','sdk-air-glow','sdk-air-atmo','sdk-intel','sdk-intel-glow','sdk-intel-atmo','malware-dots','cyber-heads','gdelt-events-dots','conflict-event-dots','india-alert-fill','india-quake-dots','cf-outage-dots','cf-attack-dots','alert-pin-dots'].forEach(layer => {
       map.on('mouseenter', layer, () => { map.getCanvas().style.cursor = 'pointer'; });
       map.on('mouseleave', layer, () => { map.getCanvas().style.cursor = ''; });
     });
@@ -1621,28 +1710,33 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
       </div>`);
     });
 
-    // ── Maritime Ships ──
+    // ── Maritime Ships ── every AIS string is escaped: names are free text anyone can transmit.
     map.on('click', 'ship-dots', e => {
       if (!e.features?.length) return;
-      const p = e.features[0].properties as any;
-      const coords = (e.features[0].geometry as any).coordinates;
-      const color = p.type === 'military' ? '#FF1744' : p.type === 'tanker' ? '#FF9500' : '#00E5FF';
-      const icon = p.type === 'military' ? '⚔️' : p.type === 'tanker' ? '🛢️' : '🚢';
-      
+      const p = e.features[0].properties as Record<string, unknown>;
+      const coords = (e.features[0].geometry as GeoJSON.Point).coordinates;
+      const type = String(p.type ?? 'other');
+      const color = CATEGORY_COLORS[type as keyof typeof CATEGORY_COLORS] ?? '#B0BEC5';
+      const fmt = (v: unknown, digits: number, unit: string) => (typeof v === 'number' && Number.isFinite(v) ? `${v.toFixed(digits)}${unit}` : '—');
+      const mmsi = typeof p.mmsi === 'number' ? p.mmsi : Number(p.mmsi);
+      const seen = typeof p.last_seen === 'string' ? Math.max(0, Math.round((Date.now() - Date.parse(p.last_seen)) / 60_000)) : null;
+      const sourceLabel = p.source === 'digitraffic' ? 'Fintraffic Digitraffic (CC BY 4.0)' : p.source === 'openwaters' ? 'Open Waters AIS (community, partial coverage)' : 'aisstream.io';
       popup(coords, `<div style="${pStyle}border:1px solid ${color}60;box-shadow:inset 0 0 12px ${color}15;">
         <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid ${color}40;padding-bottom:6px;margin-bottom:8px;">
-          <div style="color:${color};font-size:12px;font-weight:700;letter-spacing:0.1em;">${icon} [ ${(p.type||'VESSEL').toUpperCase()} ]</div>
-          <div style="color:#5C5A54;font-size:9px;">FLAG: ${p.flag||'UNK'}</div>
+          <div style="color:${color};font-size:12px;font-weight:700;letter-spacing:0.1em;">[ ${escapeHtml(type.toUpperCase())} ]</div>
+          <div style="color:#5C5A54;font-size:9px;">MMSI ${Number.isFinite(mmsi) ? mmsi : '—'}</div>
         </div>
-        <div style="color:#E8E6E0;font-size:11px;font-weight:bold;margin-bottom:10px;">${p.name || 'UNIDENTIFIED VESSEL'}</div>
+        <div style="color:#E8E6E0;font-size:11px;font-weight:bold;margin-bottom:10px;">${escapeHtml(p.name || 'UNIDENTIFIED VESSEL')}</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:9px;margin-bottom:8px;background:rgba(0,0,0,0.3);padding:6px;border-radius:4px;">
-          <div><span style="color:#5C5A54;">SPEED</span><br/><span style="color:${color};font-family:monospace;">${Number(p.speed).toFixed(1)} kn</span></div>
-          <div><span style="color:#5C5A54;">HEADING</span><br/><span style="color:${color};font-family:monospace;">${Number(p.heading).toFixed(0)}°</span></div>
-          <div><span style="color:#5C5A54;">LATITUDE</span><br/><span style="color:#E8E6E0;font-family:monospace;">${coords[1].toFixed(4)}°</span></div>
-          <div><span style="color:#5C5A54;">LONGITUDE</span><br/><span style="color:#E8E6E0;font-family:monospace;">${coords[0].toFixed(4)}°</span></div>
+          <div><span style="color:#5C5A54;">SPEED</span><br/><span style="color:${color};font-family:monospace;">${fmt(p.speed, 1, ' kn')}</span></div>
+          <div><span style="color:#5C5A54;">COURSE</span><br/><span style="color:${color};font-family:monospace;">${fmt(p.course, 0, '°')}</span></div>
+          <div><span style="color:#5C5A54;">HEADING</span><br/><span style="color:#E8E6E0;font-family:monospace;">${fmt(p.heading, 0, '°')}</span></div>
+          <div><span style="color:#5C5A54;">POSITION</span><br/><span style="color:#E8E6E0;font-family:monospace;">${coords[1].toFixed(3)}°, ${coords[0].toFixed(3)}°</span></div>
         </div>
-        <div><span style="color:#5C5A54;font-size:9px;">DESTINATION: </span><span style="color:#E8E6E0;font-size:9px;">${p.destination || 'UNKNOWN'}</span></div>
-        <a href="https://www.marinetraffic.com/en/ais/details/ships/mmsi:${p.mmsi}" target="_blank" style="${linkStyle}flex:1;text-align:center;color:${color};border:1px solid ${color}40;background:${color}15;display:inline-block;width:100%;box-sizing:border-box;margin-top:4px;">[ OPEN SOURCE ↗ ]</a>
+        <div style="font-size:9px;margin-bottom:4px;"><span style="color:#5C5A54;">DESTINATION: </span><span style="color:#E8E6E0;">${escapeHtml(p.destination || 'UNKNOWN')}</span></div>
+        ${p.call_sign ? `<div style="font-size:9px;margin-bottom:4px;"><span style="color:#5C5A54;">CALL SIGN: </span><span style="color:#E8E6E0;">${escapeHtml(p.call_sign)}</span>${p.imo ? `<span style="color:#5C5A54;"> · IMO </span><span style="color:#E8E6E0;">${escapeHtml(p.imo)}</span>` : ''}</div>` : ''}
+        <div style="font-size:8px;color:#8A877F;margin:6px 0;">LIVE AIS · ${escapeHtml(sourceLabel)}${seen !== null ? ` · last report ${seen < 1 ? 'under a minute' : `${seen} min`} ago` : ''}. Terrestrial AIS can lag and has gaps offshore.</div>
+        ${Number.isFinite(mmsi) ? `<a href="https://www.marinetraffic.com/en/ais/details/ships/mmsi:${mmsi}" target="_blank" rel="noopener noreferrer" style="${linkStyle}text-align:center;color:${color};border:1px solid ${color}40;background:${color}15;display:inline-block;width:100%;box-sizing:border-box;margin-top:4px;">[ OPEN ON MARINETRAFFIC ↗ ]</a>` : ''}
       </div>`);
     });
 
@@ -1884,7 +1978,10 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
   const setVis = useCallback((ids: string[], visible: boolean) => {
     const map = mapRef.current;
     if (!map) return;
-    ids.forEach(id => { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none'); });
+    const v = visible ? 'visible' : 'none';
+    ids.forEach(id => {
+      for (const lid of [id, ...(OVERLAYS_BY_LAYER.get(id) ?? [])]) if (map.getLayer(lid)) map.setLayoutProperty(lid, 'visibility', v);
+    });
   }, []);
 
   // Flight data → GeoJSON (GPU rendered)
@@ -1937,33 +2034,15 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
 
       const updateMapIcon = (id: string, color: string, size: number) => {
         if (!map.hasImage(id)) return;
-        const canvas = document.createElement('canvas');
-        canvas.width = size; canvas.height = size;
-        const ctx = canvas.getContext('2d')!;
-        const cx = size / 2, cy = size / 2;
-        ctx.fillStyle = color;
-        ctx.beginPath();
-        ctx.moveTo(cx, cy - size * 0.4);
-        ctx.lineTo(cx - size * 0.12, cy + size * 0.1);
-        ctx.lineTo(cx - size * 0.4, cy + size * 0.2);
-        ctx.lineTo(cx - size * 0.4, cy + size * 0.3);
-        ctx.lineTo(cx - size * 0.12, cy + size * 0.15);
-        ctx.lineTo(cx, cy + size * 0.35);
-        ctx.lineTo(cx + size * 0.12, cy + size * 0.15);
-        ctx.lineTo(cx + size * 0.4, cy + size * 0.3);
-        ctx.lineTo(cx + size * 0.4, cy + size * 0.2);
-        ctx.lineTo(cx + size * 0.12, cy + size * 0.1);
-        ctx.closePath();
-        ctx.fill();
-        map.updateImage(id, { width: size, height: size, data: new Uint8Array(ctx.getImageData(0, 0, size, size).data) });
+        map.updateImage(id, { width: size, height: size, data: aircraftPixels(color, planeArtRef.current, size) });
       };
 
-      updateMapIcon('plane-cyan', palette.flightCivil, 24);
-      updateMapIcon('plane-green', palette.flightPrivate, 24);
-      updateMapIcon('plane-pink', palette.flightGov, 24);
-      updateMapIcon('plane-red', palette.flightMilitary, 24);
-      updateMapIcon('plane-grey', palette.flightUnknown, 24);
-    }, [mapReady, palette]);
+      updateMapIcon('plane-cyan', palette.flightCivil, AIRCRAFT_PX);
+      updateMapIcon('plane-green', palette.flightPrivate, AIRCRAFT_PX);
+      updateMapIcon('plane-pink', palette.flightGov, AIRCRAFT_PX);
+      updateMapIcon('plane-red', palette.flightMilitary, AIRCRAFT_PX);
+      updateMapIcon('plane-grey', palette.flightUnknown, AIRCRAFT_PX);
+    }, [mapReady, palette, planeArtReady]);
 
   // OI's arcs take their three tones from the Style Studio (violet, magenta, indigo unless changed).
   useEffect(() => {
@@ -2083,6 +2162,47 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
       },
     })) : []);
   }, [mapReady, data.gdelt_events, (activeLayers as any).gdelt_events, setGeo]);
+
+  /* ── India layers ── */
+  const indiaAlerts = data.india_alerts as IndiaAlertWire[] | undefined;
+  const indiaAlertsOn = !!activeLayers.india_alerts;
+  const indiaQuakes = data.india_quakes as IndiaQuakeWire[] | undefined;
+  const indiaQuakesFeed = data.india_quakes_feed as ConflictFeedWire | undefined;
+  const indiaQuakesOn = !!activeLayers.india_quakes;
+  useEffect(() => {
+    if (!mapReady) return;
+    setGeo('india-alerts', indiaAlertsOn && indiaAlerts ? indiaAlerts.filter(a => a.polygons.length).map(a => ({
+      type: 'Feature' as const,
+      geometry: { type: 'MultiPolygon' as const, coordinates: a.polygons.map(r => [r]) },
+      properties: { event: a.event, severity: a.severity, headline: a.headline, area: a.area, sender: a.sender, expires: a.expires },
+    })) : []);
+  }, [mapReady, indiaAlerts, indiaAlertsOn, setGeo]);
+  useEffect(() => {
+    if (!mapReady) return;
+    const note = indiaQuakesFeed ? `${indiaQuakesFeed.note}. ${indiaQuakesFeed.attribution}` : '';
+    setGeo('india-quakes', indiaQuakesOn && indiaQuakes ? indiaQuakes.map(q => ({
+      type: 'Feature' as const,
+      geometry: { type: 'Point' as const, coordinates: [q.lng, q.lat] },
+      properties: { magnitude: q.magnitude, depth_km: q.depth_km, time: q.time, region: q.region, place: q.place, note },
+    })) : []);
+  }, [mapReady, indiaQuakes, indiaQuakesFeed, indiaQuakesOn, setGeo]);
+
+  /* ── Live conflict events ── */
+  const conflictEvents = data.conflict_events as ConflictEventWire[] | undefined;
+  const conflictFeed = data.conflict_events_feed as ConflictFeedWire | undefined;
+  const conflictEventsOn = !!activeLayers.conflict_events;
+  useEffect(() => {
+    if (!mapReady) return;
+    const note = conflictFeed ? `${conflictFeed.label} · ${conflictFeed.note}. ${conflictFeed.attribution}` : '';
+    setGeo('conflict-events', conflictEventsOn && conflictEvents ? conflictEvents.map(e => ({
+      type: 'Feature' as const,
+      geometry: { type: 'Point' as const, coordinates: [e.lng, e.lat] },
+      properties: {
+        kind: e.kind, place: e.place, country: e.country, actors: e.actors, date: e.date,
+        fatalities: e.fatalities, source: e.source, url: e.url ?? '', note,
+      },
+    })) : []);
+  }, [mapReady, conflictEvents, conflictFeed, conflictEventsOn, setGeo]);
 
   /* ── Cloudflare Radar: outages ── */
   useEffect(() => {
@@ -2264,7 +2384,20 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
     if (!mapReady) return;
     setGeo('maritime', activeLayers.maritime && data.maritime_ports ? data.maritime_ports.map((p: any) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.lng, p.lat] }, properties: { name: p.name, country: p.country, type: p.type, volume: p.volume, fleet: p.fleet, rank: p.rank } })) : []);
     setGeo('maritime-choke', activeLayers.maritime && data.maritime_chokepoints ? data.maritime_chokepoints.map((c: any) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [c.lng, c.lat] }, properties: { name: c.name, traffic: c.traffic, risk: c.risk } })) : []);
-    setGeo('maritime-ships', activeLayers.maritime && data.maritime_ships ? data.maritime_ships.map((s: any) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [s.lng, s.lat] }, properties: { name: s.name || s.mmsi?.toString(), type: s.type || 'cargo', speed: s.speed, heading: s.heading, destination: s.destination, flag: s.flag } })) : []);
+    const ships: any[] = activeLayers.maritime && Array.isArray(data.maritime_ships) ? data.maritime_ships : [];
+    setGeo('maritime-ships', ships.map(s => {
+      const rot = typeof s.heading === 'number' ? s.heading : typeof s.course === 'number' ? s.course : undefined;
+      return { type: 'Feature', geometry: { type: 'Point', coordinates: [s.lng, s.lat] }, properties: {
+        mmsi: s.mmsi, name: s.name ?? undefined, type: s.type || 'other', speed: s.speed ?? undefined, course: s.course ?? undefined,
+        heading: s.heading ?? undefined, destination: s.destination ?? undefined, call_sign: s.call_sign ?? undefined, imo: s.imo ?? undefined,
+        source: s.source, last_seen: s.last_seen, ...(rot !== undefined ? { rot } : {}),
+      } };
+    }));
+    setGeo('maritime-trails', ships.filter(s => Array.isArray(s.trail) && s.trail.length).map(s => ({
+      type: 'Feature',
+      geometry: { type: 'LineString', coordinates: [...s.trail.map((p: number[]) => [p[0], p[1]]), [s.lng, s.lat]] },
+      properties: { mmsi: s.mmsi, type: s.type || 'other' },
+    })));
   }, [mapReady, data.maritime_ports, data.maritime_chokepoints, data.maritime_ships, activeLayers.maritime, setGeo]);
 
   useEffect(() => {
@@ -2456,6 +2589,9 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
     if (!anySat) { satRowsRef.current = []; satLayerRef.current?.setPoints([]); }
     setVis(['gdelt-dots'], activeLayers.global_incidents);
     setVis(['gdelt-events-dots'], (activeLayers as any).gdelt_events);
+    setVis(['conflict-event-dots'], !!activeLayers.conflict_events);
+    setVis(['india-alert-fill', 'india-alert-line'], !!activeLayers.india_alerts);
+    setVis(['india-quake-dots'], !!activeLayers.india_quakes);
     setVis(['cf-outage-halo','cf-outage-dots','cf-outage-label'], (activeLayers as any).cf_outages);
     setVis(['cf-attack-dots','cf-attack-label'], (activeLayers as any).cf_attacks);
 
@@ -2472,7 +2608,11 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
     setVis(['infra-glow','infra-dots','infra-label'], activeLayers.infrastructure);
     setVis(['maritime-glow','maritime-dots','maritime-label'], activeLayers.maritime);
     setVis(['choke-glow','choke-dots','choke-label'], activeLayers.maritime);
-    setVis(['ship-dots','ship-label'], activeLayers.maritime);
+    setVis(['ship-dots','ship-label','ship-trails'], activeLayers.maritime);
+    // Vessel-type toggles filter on the GPU; nothing is refetched.
+    const shipFilter: maplibregl.FilterSpecification = ['in', ['get', 'type'], ['literal', visibleCategories(activeLayers as Record<string, unknown>)]];
+    const shipMap = mapRef.current;
+    if (shipMap) for (const id of ['ship-dots', 'ship-label', 'ship-trails']) if (shipMap.getLayer(id)) shipMap.setFilter(id, shipFilter);
     setVis(['news-glow','news-dots','news-label'], activeLayers.live_news);
     setVis(['alert-pin-glow','alert-pin-dots','alert-pin-label','alert-pin-pulse','alert-pin-selected'], activeLayers.alert_pins);
     setVis(['conflict-icons'], activeLayers.conflict_zones !== false);
@@ -3557,8 +3697,10 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
         />
       )}
       {mapReady && <MapControls mapRef={mapRef} onInteract={onFollowInterrupt} />}
-      {mapReady && (activeLayers.wind || activeLayers.rain) && (
+      {mapReady && (activeLayers.wind || activeLayers.rain || activeLayers.imagery || activeLayers.replay) && (
         <div className={DOCK}>
+          {activeLayers.replay && <ReplayBar mapRef={mapRef} mapStyle={mapStyle} onOff={() => onLayerOff?.('replay')} />}
+          {activeLayers.imagery && <ImageryBar mapRef={mapRef} mapStyle={mapStyle} onOff={() => onLayerOff?.('imagery')} />}
           {activeLayers.wind && <WindBar mapRef={mapRef} controls={!!activeLayers.wind_controls} particles={!!activeLayers.wind_particles} onOff={() => onLayerOff?.('wind')} />}
           {activeLayers.rain && <RainBar mapRef={mapRef} mapStyle={mapStyle} controls={!!activeLayers.rain_controls} onOff={() => onLayerOff?.('rain')} />}
         </div>

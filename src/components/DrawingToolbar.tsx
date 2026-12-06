@@ -1,5 +1,6 @@
 'use client';
 
+import AlertRuleForm from '@/components/AlertRuleForm';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Pentagon, Ruler, Trash2, Download, Copy, Check, Clock , Square, Circle, Spline, Scissors, ExternalLink} from 'lucide-react';
@@ -425,6 +426,7 @@ export default function DrawingToolbar({
                             <Scissors className="w-3 h-3" /> CUT OUT IN 3D <ExternalLink className="w-2.5 h-2.5 opacity-70" />
                           </button>
                         )}
+                        {polygon.geojson.geometry.type === 'Polygon' && <AlertRuleForm ring={ring} name={polygon.name} />}
                         {report.groups.map(g => (
                           <div key={g.key} className="mb-1.5">
                             <button

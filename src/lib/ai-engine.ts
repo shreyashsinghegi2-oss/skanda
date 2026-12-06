@@ -6,7 +6,8 @@
  * ═══════════════════════════════════════════════════════════════
  */
 
-import { GoogleGenerativeAI, type GenerativeModel } from '@google/generative-ai';
+import { GoogleGenerativeAI } from '@google/generative-ai';
+import type { Llm } from './ai-llm';
 
 /* ─────────────────────────────────────────────────────────────
    Data Interfaces — Zero `any` types
@@ -224,14 +225,10 @@ function serializeContext(context: IntelligenceContext): string {
    ───────────────────────────────────────────────────────────── */
 
 export async function analyzeIntelligence(
-  client: GoogleGenerativeAI,
+  llm: Llm,
   context: IntelligenceContext,
   userQuery: string
 ): Promise<string> {
-  const model: GenerativeModel = client.getGenerativeModel({
-    model: 'gemini-2.0-flash',
-    systemInstruction: SYSTEM_PROMPT,
-  });
 
   const contextData = serializeContext(context);
 
@@ -243,9 +240,7 @@ ${userQuery}
 
 Provide your intelligence assessment based on the operational data above and the analyst's query.`;
 
-  const result = await model.generateContent(prompt);
-  const response = result.response;
-  return response.text();
+  return llm.complete(SYSTEM_PROMPT, prompt);
 }
 
 /* ─────────────────────────────────────────────────────────────
@@ -253,13 +248,9 @@ Provide your intelligence assessment based on the operational data above and the
    ───────────────────────────────────────────────────────────── */
 
 export async function generateBriefing(
-  client: GoogleGenerativeAI,
+  llm: Llm,
   context: IntelligenceContext
 ): Promise<string> {
-  const model: GenerativeModel = client.getGenerativeModel({
-    model: 'gemini-2.0-flash',
-    systemInstruction: SYSTEM_PROMPT,
-  });
 
   const contextData = serializeContext(context);
 
@@ -270,7 +261,5 @@ ${contextData}
 
 Generate the briefing now.`;
 
-  const result = await model.generateContent(prompt);
-  const response = result.response;
-  return response.text();
+  return llm.complete(SYSTEM_PROMPT, prompt);
 }

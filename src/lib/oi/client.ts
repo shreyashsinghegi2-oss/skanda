@@ -114,6 +114,19 @@ export const headersFor = (engine: Engine, key: string): Record<string, string> 
   ...(key ? { 'x-oi-key': key } : {}),
 });
 
+/**
+ * Headers for SKANDA's other AI endpoints (/api/ai/*): the engine and key the
+ * reader chose in OI, sent per request and never stored on the server. Just
+ * the content type when no engine with a key is set, so the server's own
+ * model answers.
+ */
+export function ownAiHeaders(): Record<string, string> {
+  const engine = loadEngine();
+  if (!engine || engine.provider === 'demo') return { 'content-type': 'application/json' };
+  const key = loadKey(engine.provider);
+  return key ? headersFor(engine, key) : { 'content-type': 'application/json' };
+}
+
 /** What went wrong, in OI's words if it gave any. */
 export async function errorOf(res: Response): Promise<string> {
   const body = await res.json().catch(() => null);

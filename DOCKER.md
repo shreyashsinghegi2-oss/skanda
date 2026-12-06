@@ -95,7 +95,7 @@ reads.
 3. SKANDA appears on the dashboard with its icon, reachable on host port
    `3000` (or whatever `SKANDA_PORT` you set in `.env`).
 
-The app icon is the gold Eye-of-Horus mark in
+The app icon is the SKANDA emblem in
 `public/casaos-icon.png` (512×512 PNG), referenced by the `icon:` URL in the
 metadata.
 
@@ -116,10 +116,72 @@ Copy `.env.template` to `.env` and fill in only what you need.
 | Variable | Purpose | Required for |
 |----------|---------|--------------|
 | `SCANNER_URL` | RECON scanner backend base URL (e.g. `http://scanner:7700`) | RECON toolkit (quick/ssl/headers/rdns/subdomains/tech/whois/geoloc/vuln) |
-| `SCANNER_KEY` | Shared secret; **must equal the backend's `OSIRIS_KEY`** | RECON toolkit |
+| `SCANNER_KEY` | Shared secret; **must equal the key set on the scanner backend** | RECON toolkit |
 
 Without `SCANNER_URL`/`SCANNER_KEY` the RECON endpoints return `503` and the
 rest of SKANDA works normally. Generate a key with `openssl rand -hex 32`.
+
+### Live ships (AIS)
+
+The Maritime layer's vessels come from server-side AIS feeds. The container
+must stay running for them to fill in: it holds the websocket and a short
+in-memory history (trails of about the last hour).
+
+| Variable | Default | What it does |
+|----------|---------|--------------|
+| `AIS_API_KEY` | empty | aisstream.io key for global terrestrial AIS. **aisstream.io has announced it shuts down on 31 Dec 2026, and new keys can't be created**; after that date the feed turns itself off. Get it at <https://aisstream.io/> → **API Keys**. |
+| `AIS_DIGITRAFFIC` | on | Keyless Fintraffic Digitraffic feed (Finland and the Baltic Sea, about a minute behind, CC BY 4.0). Set `off` to disable. |
+| `AIS_OPENWATERS` | on | Keyless [Open Waters AIS](https://openwaters.io/ais/) feed for the seas around India, polled every 2 minutes in five boxes of 100 square degrees. Coverage depends on community receivers and is partial; the map credits it as its terms ask. Free for personal use; commercial use needs a paid plan or a contributing receiver. Set `off` to disable. |
+| `OPENWATERS_CONTACT` | `NEXT_PUBLIC_SITE_URL` | URL or email sent in the User-Agent; Open Waters requires one. |
+| `OPENWATERS_API_KEY` | empty | Optional free personal token (raises the area per request to 400 square degrees). |
+| `OPENWATERS_BBOXES` | India | Your own areas: `minLat,minLon,maxLat,maxLon;…`, each at most 100 square degrees (400 with a token). |
+| `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` | Public address of the deployment, for page metadata and share links. |
+
+With neither feed live, the layer still shows the curated ports and
+chokepoints, and says so in the layer panel.
+
+### Area alerts
+
+| Variable | Default | What it does |
+|----------|---------|--------------|
+| `ALERTS_ADMIN_TOKEN` | empty (alerts off) | Bearer token every `/api/alerts` call needs. Generate with `openssl rand -hex 32`. |
+| `TELEGRAM_BOT_TOKEN` | empty | Bot token from @BotFather, for Telegram delivery. Add the bot to the chat first. |
+| `ALERTS_DATA_FILE` | `./data/alerts.json` | Where rules and the 24-hour "already notified" list are kept. Put it on a volume. |
+
+Run the check from cron, for example every 5 minutes:
+
+```bash
+curl -fsS -X POST -H "Authorization: Bearer $ALERTS_ADMIN_TOKEN" http://localhost:3000/api/alerts/check
+```
+
+Webhooks must be `https` and may not point at private or internal addresses.
+
+### 24-hour replay
+
+`POST /api/history/record` takes one ship and one aircraft snapshot. It needs the
+same `ALERTS_ADMIN_TOKEN`. Schedule it every 5 minutes next to the alert check:
+
+```bash
+curl -fsS -X POST -H "Authorization: Bearer $ALERTS_ADMIN_TOKEN" http://localhost:3000/api/history/record
+```
+
+Snapshots go to `HISTORY_DIR` (default `./data/history`, one file per hour, kept
+for 24 hours; roughly 1–3 MB per hour per layer at a few thousand objects).
+The **24h Replay** layer (under Maritime) plays them back for ships or aircraft.
+
+### India layers
+
+The **INDIA** layers (official warnings from NDMA SACHET, NCS earthquakes) need
+no keys. The server must be able to reach `sachet.ndma.gov.in`,
+`riseq.seismo.gov.in` and, as a fallback, `earthquake.usgs.gov`.
+
+### Live conflict events
+
+The **Conflict Events** layer (under Threats) works with no key, using GDELT.
+To use analyst-coded data instead, set `ACLED_EMAIL` and `ACLED_PASSWORD`
+(free myACLED account), or `UCDP_API_TOKEN` and `UCDP_VERSION` (free UCDP
+token). ACLED is preferred, then UCDP, then GDELT. The layer's status line
+names the source in use and whether a preferred one was unavailable.
 
 ### Optional keys (reserved / for higher rate limits)
 
@@ -132,7 +194,6 @@ them only if you extend the relevant route or hit rate limits.
 | `FIRMS_API_KEY` | NASA FIRMS active fires | Enter an email at <https://firms.modaps.eosdis.nasa.gov/api/map_key/> — the `MAP_KEY` is emailed instantly. Limit 5000 req / 10 min. |
 | `OPENSKY_CLIENT_ID` / `OPENSKY_CLIENT_SECRET` | OpenSky aviation | Create an account at <https://opensky-network.org/>, open **Account → API client**, create a client and copy id/secret. **OAuth2 only since March 2025** (username/password auth removed). |
 | `N2YO_API_KEY` | N2YO satellites | Register at <https://www.n2yo.com/login/register/>, then **Profile → generate API key**. Limit 1000 req / hour; key can't be regenerated. |
-| `AIS_API_KEY` | aisstream.io maritime | Sign up at <https://aisstream.io/>, create a key on the **API Keys** page. Used over `wss://stream.aisstream.io/v0/stream`. |
 
 ### Optional keys for Live Transit
 

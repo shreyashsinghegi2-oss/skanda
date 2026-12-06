@@ -11,8 +11,7 @@ import { httpJson } from '@/lib/httpJson';
  * our traffic to outgrow.
  *
  * Without SKANDA_GEOCODER_URL, a copy asks the shared search of an SKANDA
- * deployment that runs one — osirisai.live unless SHARED_SEARCH_URL says
- * otherwise — so it gets the same streets and addresses with nothing to set
+ * deployment that runs one, when SHARED_SEARCH_URL names it, so it gets the same streets and addresses with nothing to set
  * up. When that cannot answer either, the browser searches Wikipedia,
  * Wikidata and the built-in place list instead (lib/geosearch.ts). So the
  * rules are:
@@ -34,14 +33,6 @@ import { httpJson } from '@/lib/httpJson';
 
 /** The geocoder's address, e.g. `http://geocoder.internal:2322`; empty turns lookups off. */
 const baseUrl = () => (process.env.SKANDA_GEOCODER_URL || '').trim().replace(/\/+$/, '');
-
-/**
- * The upstream OSIRIS deployment's shared search. SKANDA no longer asks it by
- * default: that would send every reader's search text to a third party. Set
- * SHARED_SEARCH_URL to this (or another SKANDA/OSIRIS /api/geosearch/shared)
- * to opt in; unset, search uses the built-in town list and Wikipedia/Wikidata.
- */
-export const UPSTREAM_SHARED_SEARCH = 'https://osirisai.live/api/geosearch/shared';
 
 /** The shared search to ask; empty (off) unless SHARED_SEARCH_URL names one. */
 const sharedUrl = () => {

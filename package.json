@@ -1,6 +1,27 @@
 {
   "name": "skanda",
   "version": "0.1.0",
+  "description": "SKANDA — Spatio-temporal Knowledge Aggregation Network for Detection and Analysis. Real-time open-source geospatial intelligence platform.",
+  "author": "Shreyash (https://github.com/shreyashsinghegi2-oss)",
+  "license": "MIT",
+  "homepage": "https://github.com/shreyashsinghegi2-oss/skanda#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shreyashsinghegi2-oss/skanda.git"
+  },
+  "bugs": {
+    "url": "https://github.com/shreyashsinghegi2-oss/skanda/issues"
+  },
+  "keywords": [
+    "osint",
+    "geospatial",
+    "intelligence",
+    "maplibre",
+    "nextjs",
+    "ais",
+    "gis",
+    "situational-awareness"
+  ],
   "private": true,
   "scripts": {
     "predev": "node tools/prepare-map-worker.mjs",

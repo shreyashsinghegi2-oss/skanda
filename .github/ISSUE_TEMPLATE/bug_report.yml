@@ -1,0 +1,41 @@
+name: Bug report
+description: Something is broken or shows wrong data
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Turn on the ... layer
+        2. Zoom to ...
+        3. Click ...
+    validations:
+      required: true
+  - type: input
+    id: layer
+    attributes:
+      label: Layer or API route
+      placeholder: e.g. Live ships, /api/maritime
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where are you running SKANDA?
+      options: [npm run dev, Docker, Other host]
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and OS
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console or server logs
+      description: Remove any keys or tokens before pasting.
+      render: shell

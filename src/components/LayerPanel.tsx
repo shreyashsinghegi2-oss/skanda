@@ -2,12 +2,9 @@
 
 import { memo, useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import {
-  Plane, Satellite, Sun, AlertTriangle, Camera,
-  CloudLightning, CloudSun, Ship, Network, Database, Ghost,
-  Flame, Tv, Radio, Mountain, Anchor, Megaphone, SlidersHorizontal, Bus
-} from 'lucide-react';
+import { Ghost, SlidersHorizontal } from 'lucide-react';
 import StyleStudio from './StyleStudio';
+import { AviationIcon, DisplayIcon, HazardIcon, IndiaIcon, MaritimeIcon, NetEventIcon, NetworkIcon, SpaceIcon, SurveillanceIcon, ThreatIcon, TransitIcon, WeatherIcon } from './icons/RailIcons';
 import { TERRAIN_MIN_ZOOM, type TerrainStatus } from '@/lib/map-terrain';
 
 interface LayerPanelProps {
@@ -55,7 +52,7 @@ const LAYER_GROUPS: LayerGroupDef[] = [
   {
     label: 'WEATHER',
     fullLabel: 'WEATHER',
-    icon: CloudSun,
+    icon: WeatherIcon,
     layers: [
       { key: 'live_clouds', label: 'Live Clouds', description: 'NOAA satellites · lit in 3D · hourly', dataKey: '' },
       { key: 'wind', label: 'Wind', description: 'NOAA GFS · surface wind · 6-hourly', dataKey: '' },
@@ -68,7 +65,7 @@ const LAYER_GROUPS: LayerGroupDef[] = [
   {
     label: 'AVIATION',
     fullLabel: 'AVIATION',
-    icon: Plane,
+    icon: AviationIcon,
     layers: [
       { key: 'flights', label: 'Commercial', dataKey: 'commercial_flights' },
       { key: 'private', label: 'Private', dataKey: 'private_flights' },
@@ -79,16 +76,25 @@ const LAYER_GROUPS: LayerGroupDef[] = [
   {
     label: 'MARITIME',
     fullLabel: 'MARITIME',
-    icon: Ship,
+    icon: MaritimeIcon,
     layers: [
-      { key: 'maritime', label: 'Maritime / Naval', dataKey: 'maritime_ships,maritime_ports,maritime_chokepoints' },
+      { key: 'maritime', label: 'Maritime / Naval', dataKey: 'maritime_ships,maritime_ports,maritime_chokepoints', description: 'Live AIS vessels · curated ports & chokepoints' },
+      { key: 'ship_cargo', label: 'Cargo', dataKey: '', parent: 'maritime' },
+      { key: 'ship_tanker', label: 'Tankers', dataKey: '', parent: 'maritime' },
+      { key: 'ship_passenger', label: 'Passenger', dataKey: '', parent: 'maritime' },
+      { key: 'ship_fishing', label: 'Fishing', dataKey: '', parent: 'maritime' },
+      { key: 'ship_tug', label: 'Tugs & Service', dataKey: '', parent: 'maritime' },
+      { key: 'ship_military', label: 'Military & Law', dataKey: '', parent: 'maritime' },
+      { key: 'ship_pleasure', label: 'Pleasure & Sailing', dataKey: '', parent: 'maritime' },
+      { key: 'ship_other', label: 'Other / Unknown', dataKey: '', parent: 'maritime' },
       { key: 'sdk_sea', label: 'Maritime Lines', dataKey: 'sdk_entities' },
+      { key: 'replay', label: '24h Replay', description: 'Recorded ship & aircraft snapshots', dataKey: '' },
     ],
   },
   {
     label: 'TRANSIT',
     fullLabel: 'GROUND TRANSIT',
-    icon: Bus,
+    icon: TransitIcon,
     layers: [
       { key: 'transit', label: 'Live Buses & Transit', description: 'Operator GPS feeds · every 20 s', dataKey: '' },
     ],
@@ -96,9 +102,10 @@ const LAYER_GROUPS: LayerGroupDef[] = [
   {
     label: 'SPACE',
     fullLabel: 'SPACE TRACKING',
-    icon: Satellite,
+    icon: SpaceIcon,
     layers: [
-      { key: 'satellites', label: 'All Satellites', dataKey: 'satellites' },
+      { key: 'imagery', label: 'Satellite Imagery', description: 'NASA GIBS daily true colour · date slider · not live', dataKey: '' },
+      { key: 'satellites', label: 'All Satellites (orbits)', description: 'Where satellites are now · CelesTrak orbits', dataKey: 'satellites' },
       { key: 'sat_comms', label: 'Starlink / Comms', dataKey: 'satellites', catKey: 'comms' },
       { key: 'sat_military', label: 'Military / Intel', dataKey: 'satellites', catKey: 'military' },
       { key: 'sat_navigation', label: 'GPS / Navigation', dataKey: 'satellites', catKey: 'navigation' },
@@ -109,7 +116,7 @@ const LAYER_GROUPS: LayerGroupDef[] = [
   {
     label: 'SURVEIL',
     fullLabel: 'SURVEILLANCE',
-    icon: Camera,
+    icon: SurveillanceIcon,
     layers: [
       { key: 'cctv', label: 'CCTV Cameras', dataKey: 'cameras' },
       { key: 'cctv_previews', label: 'Live Previews', dataKey: '', parent: 'cctv' },
@@ -119,7 +126,7 @@ const LAYER_GROUPS: LayerGroupDef[] = [
   {
     label: 'HAZARD',
     fullLabel: 'NATURAL HAZARDS',
-    icon: CloudLightning,
+    icon: HazardIcon,
     layers: [
       { key: 'earthquakes', label: 'Earthquakes', dataKey: 'earthquakes' },
       { key: 'fires', label: 'Active Fires', dataKey: 'fires' },
@@ -129,18 +136,29 @@ const LAYER_GROUPS: LayerGroupDef[] = [
   {
     label: 'THREAT',
     fullLabel: 'THREATS & INTEL',
-    icon: AlertTriangle,
+    icon: ThreatIcon,
     layers: [
       { key: 'infrastructure', label: 'Nuclear Facilities', dataKey: 'infrastructure' },
-      { key: 'global_incidents', label: 'Global Incidents', dataKey: 'gdelt' },
+      { key: 'conflict_zones', label: 'Conflict Zones', description: 'Curated · kept by hand, not live', dataKey: '' },
+      { key: 'conflict_events', label: 'Conflict Events', description: 'Live · ACLED/UCDP with a key, else GDELT', dataKey: 'conflict_events' },
+      { key: 'global_incidents', label: 'Global Incidents', description: 'Live · GDELT news, place approximate', dataKey: 'gdelt' },
       { key: 'alert_pins', label: 'Live Alert Pins', dataKey: 'alert_pins' },
-      { key: 'gdelt_events', label: 'GDELT Events', dataKey: 'gdelt_events' },
+      { key: 'gdelt_events', label: 'GDELT Events', description: 'Live · GDELT 15-min export, machine-coded', dataKey: 'gdelt_events' },
+    ],
+  },
+  {
+    label: 'INDIA',
+    fullLabel: 'INDIA',
+    icon: IndiaIcon,
+    layers: [
+      { key: 'india_alerts', label: 'Warnings (IMD, NDMA)', description: 'Live · official CAP alerts via SACHET', dataKey: 'india_alerts' },
+      { key: 'india_quakes', label: 'Earthquakes (NCS)', description: 'Live · NCS, USGS if NCS is down', dataKey: 'india_quakes' },
     ],
   },
   {
     label: 'NETWORK',
     fullLabel: 'NETWORK INTEL',
-    icon: Network,
+    icon: NetworkIcon,
     layers: [
       { key: 'malware', label: 'Live Malware', description: 'C2 servers · arcs join a family', dataKey: 'malware_threats' },
       { key: 'cyber_attacks', label: 'Botnet C2 Servers', description: 'Feodo blocklist · researcher reports', dataKey: 'cyber_attacks' },
@@ -149,7 +167,7 @@ const LAYER_GROUPS: LayerGroupDef[] = [
   {
     label: 'NETINTEL',
     fullLabel: 'NET & EVENT INTEL',
-    icon: Megaphone,
+    icon: NetEventIcon,
     layers: [
       { key: 'cf_outages', label: 'Internet Outages', dataKey: 'cf_outages', requires: 'cloudflare' },
       { key: 'cf_attacks', label: 'Attack Origins', dataKey: 'cf_attack_origins', requires: 'cloudflare' },
@@ -158,7 +176,7 @@ const LAYER_GROUPS: LayerGroupDef[] = [
   {
     label: 'DISPLAY',
     fullLabel: 'DISPLAY',
-    icon: Sun,
+    icon: DisplayIcon,
     layers: [
       { key: 'day_night', label: 'Day / Night Cycle', dataKey: '' },
       { key: 'terrain_3d', label: '3D Buildings', description: 'City detail · zoom 14.5+', dataKey: '' },

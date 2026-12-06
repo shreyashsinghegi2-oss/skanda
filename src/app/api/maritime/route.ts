@@ -1,12 +1,22 @@
 import { NextResponse } from 'next/server';
-import WebSocket from 'ws';
+import { ensureFeeds, feedStatuses } from '@/lib/ais/manager';
+import { VESSEL_CATEGORIES, type BBox, type Vessel, type VesselCategory } from '@/lib/ais/types';
+
+export const dynamic = 'force-dynamic';
 
 /**
  * SKANDA — Maritime Intelligence
- * Real-time AIS vessel tracking via aisstream.io + Static global ports.
+ *
+ * Live vessels come from the AIS feeds in src/lib/ais (aisstream.io when
+ * AIS_API_KEY is set, keyless Fintraffic Digitraffic for the Baltic unless
+ * AIS_DIGITRAFFIC=off, keyless Open Waters AIS for the seas around India
+ * unless AIS_OPENWATERS=off). Ports, naval bases and chokepoints are a CURATED list;
+ * their congestion and risk figures are ESTIMATES derived from nearby vessels.
+ *
+ * GET /api/maritime?bbox=west,south,east,north&types=cargo,tanker&trails=1&limit=2000
  */
 
-const PORTS = [
+const PORTS: { name: string; country: string; lat: number; lng: number; type: string; volume?: string; rank?: number; fleet?: string }[] = [
   // ── Top Container Ports ──
   { name: 'Shanghai', country: 'CN', lat: 31.23, lng: 121.47, type: 'container', volume: '47.3M TEU', rank: 1 },
   { name: 'Singapore', country: 'SG', lat: 1.26, lng: 103.84, type: 'container', volume: '37.2M TEU', rank: 2 },
@@ -50,6 +60,26 @@ const PORTS = [
   { name: 'Kharg Island', country: 'IR', lat: 29.24, lng: 50.33, type: 'energy', volume: '2.0M bpd' },
   { name: 'Primorsk', country: 'RU', lat: 60.35, lng: 28.70, type: 'energy', volume: '1.6M bpd' },
 
+  // ── India: major and large private ports (positions approximate, no
+  //    throughput figures given because they change every year) ──
+  { name: 'Jawaharlal Nehru (Nhava Sheva)', country: 'IN', lat: 18.95, lng: 72.95, type: 'container' },
+  { name: 'Mumbai Port', country: 'IN', lat: 18.94, lng: 72.86, type: 'cargo' },
+  { name: 'Mundra', country: 'IN', lat: 22.74, lng: 69.70, type: 'container' },
+  { name: 'Deendayal (Kandla)', country: 'IN', lat: 23.01, lng: 70.22, type: 'cargo' },
+  { name: 'Mormugao', country: 'IN', lat: 15.41, lng: 73.80, type: 'cargo' },
+  { name: 'New Mangalore', country: 'IN', lat: 12.92, lng: 74.81, type: 'cargo' },
+  { name: 'Cochin', country: 'IN', lat: 9.96, lng: 76.26, type: 'container' },
+  { name: 'Vizhinjam', country: 'IN', lat: 8.37, lng: 76.99, type: 'container' },
+  { name: 'V.O. Chidambaranar (Tuticorin)', country: 'IN', lat: 8.76, lng: 78.20, type: 'container' },
+  { name: 'Chennai', country: 'IN', lat: 13.10, lng: 80.30, type: 'container' },
+  { name: 'Kamarajar (Ennore)', country: 'IN', lat: 13.26, lng: 80.33, type: 'cargo' },
+  { name: 'Krishnapatnam', country: 'IN', lat: 14.25, lng: 80.13, type: 'cargo' },
+  { name: 'Visakhapatnam Port', country: 'IN', lat: 17.69, lng: 83.29, type: 'cargo' },
+  { name: 'Paradip', country: 'IN', lat: 20.26, lng: 86.67, type: 'cargo' },
+  { name: 'Haldia', country: 'IN', lat: 22.03, lng: 88.08, type: 'cargo' },
+  { name: 'Kolkata (Syama Prasad Mookerjee)', country: 'IN', lat: 22.55, lng: 88.31, type: 'cargo' },
+  { name: 'Port Blair', country: 'IN', lat: 11.68, lng: 92.73, type: 'cargo' },
+
   // ── Major Naval Bases ──
   { name: 'Norfolk Naval Station', country: 'US', lat: 36.95, lng: -76.33, type: 'naval', fleet: 'US Atlantic Fleet' },
   { name: 'San Diego Naval Base', country: 'US', lat: 32.69, lng: -117.15, type: 'naval', fleet: 'US Pacific Fleet' },
@@ -79,269 +109,212 @@ const CHOKEPOINTS = [
   { name: 'Lombok Strait', lat: -8.47, lng: 115.72, traffic: 'Alt Malacca', risk: 'LOW' },
 ];
 
-// --- Global AIS Stream Client (In-Memory Cache) ---
-// Note: In a true serverless environment, this state would reset per invocation.
-// For Next.js dev server or Node.js Docker container, this will persist.
 
-const globalForAis = globalThis as unknown as {
-  shipsCache: Map<number, any>;
-  isAisConnecting: boolean;
+/* ── Query parsing ─────────────────────────────────────────────────────── */
+
+export const DEFAULT_LIMIT = 2_000;
+export const MAX_LIMIT = 5_000;
+
+export type MaritimeQuery = { bbox?: BBox; categories?: Set<VesselCategory>; trails: boolean; limit: number };
+
+export function parseQuery(params: URLSearchParams): MaritimeQuery | { error: string } {
+  const q: MaritimeQuery = { trails: params.get('trails') === '1', limit: DEFAULT_LIMIT };
+  const bboxRaw = params.get('bbox');
+  if (bboxRaw) {
+    const parts = bboxRaw.split(',').map(Number);
+    if (parts.length !== 4 || parts.some(n => !Number.isFinite(n))) return { error: 'bbox must be west,south,east,north in degrees' };
+    const [, s, , n] = parts;
+    let [w, , e] = parts;
+    if (s < -90 || n > 90 || s > n) return { error: 'bbox latitudes must satisfy -90 <= south <= north <= 90' };
+    // A viewport wider than the world, or exactly the world, means everything.
+    if (e - w >= 360) { w = -180; e = 180; }
+    const wrap = (x: number) => ((((x + 180) % 360) + 360) % 360) - 180;
+    q.bbox = [w === -180 && e === 180 ? -180 : wrap(w), s, w === -180 && e === 180 ? 180 : wrap(e), n];
+  }
+  const typesRaw = params.get('types');
+  if (typesRaw) {
+    const wanted = typesRaw.split(',').map(t => t.trim()).filter(Boolean);
+    const bad = wanted.filter(t => !(VESSEL_CATEGORIES as readonly string[]).includes(t));
+    if (bad.length) return { error: `Unknown vessel type: ${bad.join(', ')}. Use ${VESSEL_CATEGORIES.join(', ')}.` };
+    q.categories = new Set(wanted as VesselCategory[]);
+  }
+  const limitRaw = params.get('limit');
+  if (limitRaw !== null) {
+    const l = Number(limitRaw);
+    if (!Number.isInteger(l) || l < 0) return { error: 'limit must be a whole number >= 0' };
+    q.limit = Math.min(l, MAX_LIMIT);
+  }
+  return q;
+}
+
+/* ── Estimates over the live vessels (curated places, live counts) ─────── */
+
+const distKm = (lat1: number, lng1: number, lat2: number, lng2: number) => {
+  const dx = (lng1 - lng2) * Math.cos(((lat1 + lat2) / 2) * Math.PI / 180);
+  const dy = lat1 - lat2;
+  return Math.sqrt(dx * dx + dy * dy) * 111.32;
 };
 
-if (!globalForAis.shipsCache) {
-  globalForAis.shipsCache = new Map();
-  globalForAis.isAisConnecting = false;
-}
-
-const shipsCache = globalForAis.shipsCache;
-
-function connectAisStream() {
-  if (globalForAis.isAisConnecting) return;
-  const apiKey = process.env.AIS_API_KEY;
-  if (!apiKey) return;
-
-  globalForAis.isAisConnecting = true;
-  let ws: WebSocket;
-
-  try {
-    ws = new WebSocket("wss://stream.aisstream.io/v0/stream");
-  } catch (e) {
-    globalForAis.isAisConnecting = false;
-    return;
-  }
-
-  ws.on("open", () => {
-    globalForAis.isAisConnecting = false;
-    const subscriptionMessage = {
-      APIKey: apiKey,
-      // Target specific high-value SCM areas to ensure data delivery on free tier
-      BoundingBoxes: [
-        // Tokyo Bay
-        [[34.8, 139.5], [35.7, 140.2]],
-        // Hormuz
-        [[25.0, 54.0], [27.5, 57.5]],
-        // Suez Canal
-        [[27.0, 32.0], [32.0, 33.5]],
-        // Bab el-Mandeb
-        [[12.0, 42.5], [14.0, 44.0]],
-        // Panama Canal
-        [[8.0, -80.5], [10.0, -79.0]],
-        // Malacca / Singapore
-        [[1.0, 103.0], [3.0, 104.5]],
-        // Taiwan Strait
-        [[22.0, 118.0], [26.0, 121.0]],
-        // Rotterdam / English Channel
-        [[50.0, 0.0], [53.0, 5.0]],
-        // US West Coast (LA/LB)
-        [[33.0, -119.0], [34.5, -117.0]],
-        // Global fallback (often heavily sampled by aisstream)
-        [[-90, -180], [90, 180]]
-      ],
-      FilterMessageTypes: ["PositionReport", "ShipStaticData"]
-    };
-    ws.send(JSON.stringify(subscriptionMessage));
-  });
-
-  // Map AIS ship types to SKANDA categories
-  const getSkandaShipType = (typeCode: number) => {
-    if (!typeCode) return 'cargo';
-    if (typeCode >= 80 && typeCode <= 89) return 'tanker';
-    if (typeCode >= 70 && typeCode <= 79) return 'cargo';
-    if (typeCode === 35) return 'military';
-    return 'cargo';
-  };
-
-  ws.on("message", (data) => {
-    try {
-      const parsed = JSON.parse(data.toString());
-      const mmsi = parsed.MetaData?.MMSI;
-      if (!mmsi) return;
-
-      const existing = shipsCache.get(mmsi) || {
-        id: mmsi, mmsi: mmsi, timestamp: Date.now()
-      };
-
-      // Extract Name from MetaData if available (present in most messages)
-      if (parsed.MetaData?.ShipName) {
-        existing.name = parsed.MetaData.ShipName.trim();
-      }
-
-      if (parsed.MessageType === "PositionReport" && parsed.Message?.PositionReport) {
-        const report = parsed.Message.PositionReport;
-        existing.lat = report.Latitude;
-        existing.lng = report.Longitude;
-        existing.speed = report.Sog;
-        existing.heading = report.TrueHeading || report.Cog;
-        existing.timestamp = Date.now();
-      } 
-      else if (parsed.MessageType === "ShipStaticData" && parsed.Message?.ShipStaticData) {
-        const staticData = parsed.Message.ShipStaticData;
-        existing.name = staticData.Name ? staticData.Name.trim() : existing.name;
-        existing.destination = staticData.Destination ? staticData.Destination.trim() : existing.destination;
-        existing.type = getSkandaShipType(staticData.Type);
-      }
-
-      // Only store if we have coordinates
-      if (existing.lat && existing.lng) {
-        shipsCache.set(mmsi, existing);
-      }
-
-      // Limit cache size to prevent memory leak (allow up to 20,000 ships)
-      if (shipsCache.size > 20000) {
-        const firstKey = shipsCache.keys().next().value;
-        if (firstKey) shipsCache.delete(firstKey);
-      }
-    } catch (e) {
-      // ignore parse errors
-    }
-  });
-
-  ws.on("close", () => {
-    globalForAis.isAisConnecting = false;
-    setTimeout(connectAisStream, 5000); // Reconnect
-  });
-
-  ws.on("error", () => {
-    ws.close();
-  });
-}
-
-// Start connection process asynchronously
-connectAisStream();
-
-// --- SCM Integration: VesselAPI Hybrid Fallback (Satellite AIS) ---
-let lastVesselApiFetch = 0;
-async function fetchVesselApiFallback() {
-  // Mock data removed per user request. We only rely on real live stream data.
-}
-
-/* ── Response snapshot cache ──────────────────────────────────────────────
-   The AIS websocket writes into shipsCache continuously, so a GET is pure
-   aggregation over whatever that map happens to hold. Rebuilding it per
-   request is what pins the CPU once the maritime layer gets popular: 58 ports
-   and 10 chokepoints scanned against up to 20,000 ships is ~1.4M distance
-   calculations, and the reply then serialises every one of those ships — a
-   multi-megabyte JSON.stringify. At ~30 req/s that whole job runs thirty
-   times a second to produce a byte-identical answer.
-
-   Building it once per SNAPSHOT_TTL_MS and handing every caller the same
-   pre-serialised string makes the cost independent of how many people are
-   watching. The window sits well under the 10s the client polls at, so
-   nothing reaches the map staler than it already was. */
-const SNAPSHOT_TTL_MS = 5_000;
-
-const globalForSnapshot = globalThis as unknown as {
-  maritimeSnapshot?: { body: string; builtAt: number };
-};
-
-function buildSnapshot(now: number): string {
-  // Clean up stale ships (older than 10 minutes)
-  for (const [mmsi, ship] of shipsCache.entries()) {
-    if (now - ship.timestamp > 10 * 60 * 1000) {
-      shipsCache.delete(mmsi);
-    }
-  }
-
-  const ships = Array.from(shipsCache.values());
-
-  // Dynamically calculate live traffic (Fast approximation of Haversine)
-  const getDistanceKm = (lat1: number, lng1: number, lat2: number, lng2: number) => {
-    const dx = (lng1 - lng2) * Math.cos((lat1 + lat2) / 2 * Math.PI / 180);
-    const dy = lat1 - lat2;
-    return Math.sqrt(dx * dx + dy * dy) * 111.32;
-  };
-
-  const dynamicPorts = PORTS.map(port => {
-    let nearbyCount = 0;
-    let waitingCount = 0;
-
-    for (let i = 0; i < ships.length; i++) {
-      if (getDistanceKm(port.lat, port.lng, ships[i].lat, ships[i].lng) < 50) {
-        nearbyCount++;
-        // If speed is less than 0.5 knots, consider it anchored/waiting
-        if (ships[i].speed < 0.5 && ships[i].type !== 'military') {
-          waitingCount++;
-        }
+function buildPlaces(vessels: Vessel[], live: boolean) {
+  const ports = PORTS.map(port => {
+    let nearby = 0, waiting = 0;
+    for (const v of vessels) {
+      if (Math.abs(v.lat - port.lat) > 0.5) continue;
+      if (distKm(port.lat, port.lng, v.lat, v.lng) < 50) {
+        nearby++;
+        if ((v.speed ?? 0) < 0.5 && v.category !== 'military') waiting++;
       }
     }
-
-    // Heuristic: More than 40% waiting indicates congestion
-    const congestionRatio = nearbyCount > 0 ? waitingCount / nearbyCount : 0;
-    let congestionStatus = 'NORMAL';
-    let estDwellTime = '1-2 Days';
-    
-    if (congestionRatio > 0.6 || waitingCount > 30) {
-      congestionStatus = 'SEVERE';
-      estDwellTime = '7+ Days';
-    } else if (congestionRatio > 0.4 || waitingCount > 15) {
-      congestionStatus = 'CONGESTED';
-      estDwellTime = '3-5 Days';
-    }
-
+    const ratio = nearby ? waiting / nearby : 0;
+    let congestion = 'NORMAL', dwell = '1-2 Days';
+    if (ratio > 0.6 || waiting > 30) { congestion = 'SEVERE'; dwell = '7+ Days'; }
+    else if (ratio > 0.4 || waiting > 15) { congestion = 'CONGESTED'; dwell = '3-5 Days'; }
     return {
       ...port,
-      volume: `${port.volume} | LIVE: ${nearbyCount} (WAITING: ${waitingCount})`,
-      congestion: congestionStatus,
-      dwell_time: estDwellTime
+      volume: live ? `${port.volume ?? ''}${port.volume ? ' | ' : ''}LIVE: ${nearby} (WAITING: ${waiting})` : port.volume,
+      live_nearby: live ? nearby : null,
+      live_waiting: live ? waiting : null,
+      congestion: live ? congestion : null,
+      dwell_time: live ? dwell : null,
+      curated: true,
+      estimated: live,
     };
   });
-
-  const dynamicChokepoints = CHOKEPOINTS.map(choke => {
-    let nearbyCount = 0;
-    for (let i = 0; i < ships.length; i++) {
-      if (getDistanceKm(choke.lat, choke.lng, ships[i].lat, ships[i].lng) < 100) nearbyCount++;
+  const chokepoints = CHOKEPOINTS.map(c => {
+    let nearby = 0;
+    for (const v of vessels) {
+      if (Math.abs(v.lat - c.lat) > 1) continue;
+      if (distKm(c.lat, c.lng, v.lat, v.lng) < 100) nearby++;
     }
-    
-    // Dynamically adjust risk based on live ship concentration
-    let dynamicRisk = choke.risk;
-    if (nearbyCount > 50) dynamicRisk = 'CRITICAL';
-    else if (nearbyCount > 20 && dynamicRisk !== 'CRITICAL') dynamicRisk = 'HIGH';
-    else if (nearbyCount > 5 && dynamicRisk === 'LOW') dynamicRisk = 'ELEVATED';
-
+    let risk = c.risk;
+    if (live) {
+      if (nearby > 50) risk = 'CRITICAL';
+      else if (nearby > 20 && risk !== 'CRITICAL') risk = 'HIGH';
+      else if (nearby > 5 && risk === 'LOW') risk = 'ELEVATED';
+    }
     return {
-      ...choke,
-      traffic: `${choke.traffic} | LIVE SHIPS: ${nearbyCount}`,
-      risk: dynamicRisk
+      ...c,
+      traffic: live ? `${c.traffic} | LIVE SHIPS: ${nearby}` : c.traffic,
+      curated_risk: c.risk,
+      risk,
+      live_nearby: live ? nearby : null,
+      curated: true,
+      estimated: live,
     };
   });
-
-  return JSON.stringify({
-    ports: dynamicPorts,
-    chokepoints: dynamicChokepoints,
-    ships: ships,
-    total_ports: dynamicPorts.length,
-    total_chokepoints: dynamicChokepoints.length,
-    total_ships: ships.length,
-    timestamp: new Date(now).toISOString(),
-  });
+  return { ports, chokepoints };
 }
+
+/* ── Snapshot cache ──────────────────────────────────────────────────────
+   Port and chokepoint estimates scan every vessel, so they are rebuilt at
+   most once per SNAPSHOT_TTL_MS for everyone. Vessel lists are cached per
+   (rounded viewport, types, trails, limit) for the same window, so many
+   readers looking at the same sea cost one query. */
+const SNAPSHOT_TTL_MS = 5_000;
+const MAX_CACHED_VIEWS = 200;
+
+const gs = globalThis as unknown as {
+  maritimePlaces?: { body: ReturnType<typeof buildPlaces>; builtAt: number; live: boolean };
+  maritimeViews?: Map<string, { body: string; builtAt: number }>;
+};
 
 /** Test seam — forces the next GET to rebuild. */
 export function clearMaritimeSnapshot(): void {
-  delete globalForSnapshot.maritimeSnapshot;
+  delete gs.maritimePlaces;
+  gs.maritimeViews?.clear();
 }
 
-export async function GET() {
-  // Trigger Hybrid Fallback
-  await fetchVesselApiFallback();
+function viewKey(q: MaritimeQuery): string {
+  const b = q.bbox ? q.bbox.map(n => Math.round(n * 4) / 4).join(',') : 'all';
+  const t = q.categories ? [...q.categories].sort().join(',') : 'all';
+  return `${b}|${t}|${q.trails ? 1 : 0}|${q.limit}`;
+}
 
+function toWire(v: Vessel, trails: boolean) {
+  return {
+    id: v.mmsi,
+    mmsi: v.mmsi,
+    name: v.name ?? null,
+    type: v.category,
+    ais_type: v.aisType ?? null,
+    lat: v.lat,
+    lng: v.lng,
+    speed: v.speed ?? null,
+    course: v.course ?? null,
+    heading: v.heading ?? null,
+    nav_status: v.navStatus ?? null,
+    destination: v.destination ?? null,
+    call_sign: v.callSign ?? null,
+    imo: v.imo ?? null,
+    source: v.source,
+    last_seen: new Date(v.at).toISOString(),
+    trail: trails ? v.trail.map(p => [Math.round(p.lng * 1e5) / 1e5, Math.round(p.lat * 1e5) / 1e5, p.at]) : undefined,
+  };
+}
+
+export async function GET(req?: Request) {
+  const params = req ? new URL(req.url).searchParams : new URLSearchParams();
+  const q = parseQuery(params);
+  if ('error' in q) return NextResponse.json({ error: q.error }, { status: 400 });
+
+  const rt = ensureFeeds();
   const now = Date.now();
-  const cached = globalForSnapshot.maritimeSnapshot;
+  const feeds = feedStatuses();
+  const keyConfigured = Boolean(process.env.AIS_API_KEY?.trim());
+  const live = rt.store.size() > 0;
 
-  const snapshot = cached && now - cached.builtAt < SNAPSHOT_TTL_MS
-    ? cached
-    : { body: buildSnapshot(now), builtAt: now };
-  globalForSnapshot.maritimeSnapshot = snapshot;
+  let places = gs.maritimePlaces;
+  if (!places || now - places.builtAt >= SNAPSHOT_TTL_MS || places.live !== live) {
+    rt.store.evict(now);
+    places = { body: buildPlaces([...rt.store.all()], live), builtAt: now, live };
+    gs.maritimePlaces = places;
+  }
 
-  const maxAgeSeconds = Math.floor(SNAPSHOT_TTL_MS / 1000);
+  const views = (gs.maritimeViews ??= new Map());
+  const key = viewKey(q);
+  let view = views.get(key);
+  if (!view || now - view.builtAt >= SNAPSHOT_TTL_MS || now < view.builtAt) {
+    const { vessels, total, truncated } = rt.store.query({ bbox: q.bbox, categories: q.categories, trails: q.trails, limit: q.limit });
+    const enabled = feeds.filter(f => f.enabled);
+    const failing = enabled.length > 0 && !live && enabled.every(f => !f.connected && f.lastError);
+    const body = {
+      ports: places.body.ports,
+      chokepoints: places.body.chokepoints,
+      ships: vessels.map(v => toWire(v, q.trails)),
+      total_ports: places.body.ports.length,
+      total_chokepoints: places.body.chokepoints.length,
+      total_ships: total,
+      ships_truncated: truncated,
+      feed: {
+        mode: live ? 'live' : 'static',
+        key_configured: keyConfigured,
+        sources: feeds,
+        delay_note: 'Terrestrial AIS: positions can lag by minutes and coverage far from shore is sparse.',
+        attribution: [...new Set(feeds.flatMap(f => f.attribution ?? []))],
+      },
+      labels: {
+        ports: 'curated',
+        chokepoints: 'curated',
+        congestion: live ? 'estimated from live AIS' : 'unavailable without live AIS',
+        ships: live ? 'live' : 'none',
+      },
+      ...(failing ? { error: `Live AIS unavailable: ${enabled.map(f => `${f.label}: ${f.lastError}`).join('; ')}` } : {}),
+      timestamp: new Date(now).toISOString(),
+    };
+    view = { body: JSON.stringify(body), builtAt: now };
+    if (failing) {
+      // Don't cache a failure; the next poll should see a recovery at once.
+      return new NextResponse(view.body, { status: 503, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+    }
+    if (views.size >= MAX_CACHED_VIEWS) views.delete(views.keys().next().value as string);
+    views.set(key, view);
+  }
 
-  return new NextResponse(snapshot.body, {
+  const maxAge = Math.floor(SNAPSHOT_TTL_MS / 1000);
+  return new NextResponse(view.body, {
     headers: {
       'Content-Type': 'application/json',
-      // The server would not have produced anything newer inside this window
-      // either, so let the browser and any CDN in front of it skip the round
-      // trip entirely rather than re-asking every 10s per open tab.
-      'Cache-Control': `public, max-age=${maxAgeSeconds}, s-maxage=${maxAgeSeconds}, stale-while-revalidate=15`,
+      'Cache-Control': `public, max-age=${maxAge}, s-maxage=${maxAge}, stale-while-revalidate=15`,
     },
   });
 }
