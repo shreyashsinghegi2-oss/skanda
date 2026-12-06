@@ -92,7 +92,8 @@ export function graticule(step = 20, sample = 2): FeatureCollection<LineString> 
     for (let lat = -80; lat <= 80; lat += sample) coords.push([lng, lat]);
     features.push({ type: 'Feature', properties: { kind: 'meridian' }, geometry: { type: 'LineString', coordinates: coords } });
   }
-  for (let lat = -80; lat <= 80; lat += step) {
+  // Parallels stop at ±60: closer to the poles they read as rings, not a grid.
+  for (let lat = -60; lat <= 60; lat += step) {
     const coords: [number, number][] = [];
     for (let lng = -180; lng <= 180; lng += sample) coords.push([lng, lat]);
     features.push({ type: 'Feature', properties: { kind: lat === 0 ? 'equator' : 'parallel' }, geometry: { type: 'LineString', coordinates: coords } });

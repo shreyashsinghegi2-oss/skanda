@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { approach, captionOpacity, clamp01, graticule, heroView, HOME_LNG, restView, storyView, storyPoints, wrapLng } from './globe-story';
-import { baseGlobeStyle, borrowBasemap } from './globe-style';
+import { INK, globeStyle, greatCircle, STORY_ARCS, storyArcs } from './globe-style';
 
 describe('heroView', () => {
   it('turns exactly one revolution across the hero, starting and ending over India', () => {
@@ -71,10 +71,10 @@ describe('helpers', () => {
 });
 
 describe('globe geometry', () => {
-  it('draws 18 meridians and 9 parallels including one equator', () => {
+  it('draws 18 meridians and 7 parallels including one equator', () => {
     const g = graticule();
     expect(g.features.filter(f => f.properties?.kind === 'meridian')).toHaveLength(18);
-    expect(g.features.filter(f => f.properties?.kind !== 'meridian')).toHaveLength(9);
+    expect(g.features.filter(f => f.properties?.kind !== 'meridian')).toHaveLength(7);
     expect(g.features.filter(f => f.properties?.kind === 'equator')).toHaveLength(1);
   });
   it('marks Indian story points as home', () => {
@@ -85,36 +85,37 @@ describe('globe geometry', () => {
 });
 
 describe('globe style', () => {
-  it('needs no network on its own', () => {
-    const s = baseGlobeStyle();
+  it('draws everything from local GeoJSON: no tiles, no glyphs, no text', () => {
+    const s = globeStyle('https://example.test/data/land-110m.geojson');
     expect(s.projection).toEqual({ type: 'globe' });
     expect(Object.values(s.sources).every(src => src.type === 'geojson')).toBe(true);
     expect(s.glyphs).toBeUndefined();
-    expect(s.layers.some(l => l.type === 'symbol')).toBe(false);
+    expect(s.layers.filter(l => l.type === 'symbol').every(l => l.layout && !('text-field' in l.layout))).toBe(true);
+    expect(s.layers.find(l => l.id === 'story-land')).toMatchObject({ paint: { 'fill-color': INK } });
   });
 
-  it('borrows only water fills and the first border layer of a basemap, repainted', () => {
-    const { sources, layers } = borrowBasemap({
-      sources: {
-        omt: { type: 'vector', url: 'https://example.test/tiles.json' },
-        raster: { type: 'raster', tiles: ['https://example.test/{z}/{x}/{y}.png'] },
-      },
-      layers: [
-        { id: 'bg', type: 'background', paint: {} },
-        { id: 'water', type: 'fill', source: 'omt', 'source-layer': 'water', paint: { 'fill-color': '#000' } },
-        { id: 'water_name', type: 'symbol', source: 'omt', 'source-layer': 'water_name' },
-        { id: 'road', type: 'line', source: 'omt', 'source-layer': 'transportation' },
-        { id: 'boundary_country', type: 'line', source: 'omt', 'source-layer': 'boundary', filter: ['==', ['get', 'admin_level'], 2] },
-        { id: 'boundary_state', type: 'line', source: 'omt', 'source-layer': 'boundary' },
-        { id: 'sat', type: 'raster', source: 'raster' },
-      ],
-    });
-    expect(Object.keys(sources)).toEqual(['omt']);
-    expect(layers.map(l => l.id)).toEqual(['story-water', 'story-boundary_country']);
-    expect(layers[1]).toMatchObject({ filter: ['==', ['get', 'admin_level'], 2] });
+  it('builds every story arc between known points', () => {
+    expect(storyArcs().features).toHaveLength(STORY_ARCS.length);
   });
+});
 
-  it('returns nothing from an empty or odd style', () => {
-    expect(borrowBasemap({ sources: {}, layers: [] })).toEqual({ sources: {}, layers: [] });
+describe('greatCircle', () => {
+  it('starts and ends at its endpoints', () => {
+    const line = greatCircle([77.21, 28.61], [-0.13, 51.51]);
+    expect(line[0][0]).toBeCloseTo(77.21);
+    expect(line[0][1]).toBeCloseTo(28.61);
+    expect(line[line.length - 1][0]).toBeCloseTo(-0.13);
+    expect(line[line.length - 1][1]).toBeCloseTo(51.51);
+  });
+  it('bows toward the pole, as great circles do', () => {
+    const line = greatCircle([-74.01, 40.71], [-0.13, 51.51]);
+    expect(Math.max(...line.map(p => p[1]))).toBeGreaterThan(51.51);
+  });
+  it('stays continuous across the antimeridian', () => {
+    const line = greatCircle([139.69, 35.69], [-122.42, 37.77]);
+    for (let i = 1; i < line.length; i++) expect(Math.abs(line[i][0] - line[i - 1][0])).toBeLessThan(20);
+  });
+  it('handles identical points', () => {
+    expect(greatCircle([10, 10], [10, 10])).toEqual([[10, 10], [10, 10]]);
   });
 });
