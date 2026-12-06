@@ -50,6 +50,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { CATEGORY_COLORS, escapeHtml, visibleCategories } from '@/lib/ais/status';
 import ImageryBar from '@/components/ImageryBar';
 import ReplayBar from '@/components/ReplayBar';
+import { AIRCRAFT_ART, AIRCRAFT_PX, OVERLAYS_BY_LAYER, addIconOverlays, aircraftPixels, iconId, installMapIcons, loadArt } from '@/lib/map-icons';
 
 /**
  * Layers with their own click handlers. The satellite pick and the transit
@@ -279,6 +280,14 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
   const alertPinsRef = useRef<AlertPinFeature[]>([]);
   const openAlertPinRef = useRef<((id: string) => void) | null>(null);
   const [mapReady, setMapReady] = useState(false);
+  /** The aircraft artwork, once loaded; the markers are redrawn with it. */
+  const planeArtRef = useRef<HTMLImageElement | null>(null);
+  const [planeArtReady, setPlaneArtReady] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void loadArt(AIRCRAFT_ART).then(img => { if (live && img) { planeArtRef.current = img; setPlaneArtReady(true); } });
+    return () => { live = false; };
+  }, []);
 
   // Do not replay an earlier explicit zoom request after theme/retry remounts.
   const lastTerrainFocus = useRef(terrainFocus);
@@ -389,28 +398,11 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
   }, []);
   const drawingCoordsRef = useRef<number[][]>([]);
 
-  // Create aircraft icon on canvas (for WebGL symbol layer)
+  // Aircraft markers: the SKANDA aircraft artwork in each category's colour
+  // (the arrow shape until the artwork has loaded; see lib/map-icons).
   const createIcon = useCallback((map: maplibregl.Map, id: string, color: string, size: number) => {
     if (map.hasImage(id)) return;
-    const canvas = document.createElement('canvas');
-    canvas.width = size; canvas.height = size;
-    const ctx = canvas.getContext('2d')!;
-    const cx = size / 2, cy = size / 2;
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.moveTo(cx, cy - size * 0.4);
-    ctx.lineTo(cx - size * 0.12, cy + size * 0.1);
-    ctx.lineTo(cx - size * 0.4, cy + size * 0.2);
-    ctx.lineTo(cx - size * 0.4, cy + size * 0.3);
-    ctx.lineTo(cx - size * 0.12, cy + size * 0.15);
-    ctx.lineTo(cx, cy + size * 0.35);
-    ctx.lineTo(cx + size * 0.12, cy + size * 0.15);
-    ctx.lineTo(cx + size * 0.4, cy + size * 0.3);
-    ctx.lineTo(cx + size * 0.4, cy + size * 0.2);
-    ctx.lineTo(cx + size * 0.12, cy + size * 0.1);
-    ctx.closePath();
-    ctx.fill();
-    map.addImage(id, { width: size, height: size, data: new Uint8Array(ctx.getImageData(0, 0, size, size).data) });
+    map.addImage(id, { width: size, height: size, data: aircraftPixels(color, planeArtRef.current, size) }, { pixelRatio: 2 });
   }, []);
 
   const createDot = useCallback((map: maplibregl.Map, id: string, color: string, size: number) => {
@@ -567,11 +559,11 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
       const flightMil = boot.flightMilitary;
 
       // Create icons — SKANDA Unified Palette
-      createIcon(map, 'plane-cyan', flightCom, 24);   
-      createIcon(map, 'plane-green', flightPriv, 24);   
-      createIcon(map, 'plane-pink', flightGov, 24);    
-      createIcon(map, 'plane-red', flightMil, 24);     
-      createIcon(map, 'plane-grey', boot.flightUnknown, 24);
+      createIcon(map, 'plane-cyan', flightCom, AIRCRAFT_PX);   
+      createIcon(map, 'plane-green', flightPriv, AIRCRAFT_PX);   
+      createIcon(map, 'plane-pink', flightGov, AIRCRAFT_PX);    
+      createIcon(map, 'plane-red', flightMil, AIRCRAFT_PX);     
+      createIcon(map, 'plane-grey', boot.flightUnknown, AIRCRAFT_PX);
       createDot(map, 'dot-gold', isGhost ? phantomPurple : '#D4AF37', 8);
       createDot(map, 'dot-red', isGhost ? phantomPurple : '#D32F2F', 10);
       createDot(map, 'dot-orange', isGhost ? phantomPurple : '#E65100', 10);
@@ -584,32 +576,12 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
 
       // ── FLIGHT ROUTE VISUALIZATION SOURCES & LAYERS ──
 
-      // Warning icon generator (parameterized — eliminates 3x copy-paste)
-      const createWarningIcon = (id: string, color: string) => {
-        const s = 20;
-        const c = document.createElement('canvas');
-        c.width = s; c.height = s;
-        const ctx = c.getContext('2d')!;
-        ctx.fillStyle = color;
-        ctx.beginPath();
-        ctx.moveTo(s/2, 1);
-        ctx.lineTo(s - 1, s - 1);
-        ctx.lineTo(1, s - 1);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = '#000';
-        ctx.font = 'bold 11px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('!', s/2, s - 4);
-        map.addImage(id, { width: s, height: s, data: new Uint8Array(ctx.getImageData(0, 0, s, s).data) });
-      };
-      createWarningIcon('warn-icon', '#D32F2F');
-      createWarningIcon('warn-orange', '#E65100');
-      createWarningIcon('warn-yellow', '#F9A825');
+      // SKANDA's own icons: conflict zones, ships and the badges over point layers.
+      installMapIcons(map);
 
       map.addLayer({ id: 'conflict-icons', type: 'symbol', source: 'conflict-zones', layout: {
-        'icon-image': ['match', ['get','severity'], 'war','warn-icon', 'high','warn-orange', 'warn-yellow'],
-        'icon-size': ['interpolate',['linear'],['zoom'], 1,0.6, 4,0.8, 8,1],
+        'icon-image': ['match', ['get','severity'], 'war',iconId('conflict-war'), 'high',iconId('conflict-high'), iconId('conflict-elevated')],
+        'icon-size': ['interpolate',['linear'],['zoom'], 1,0.4, 4,0.5, 8,0.65],
         'icon-allow-overlap': true,
         'text-field': ['get','label'],
         'text-size': ['interpolate',['linear'],['zoom'], 1,7, 4,9, 8,11],
@@ -1081,24 +1053,6 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
       // Maritime Ships — live AIS. White SDF icons tinted per vessel category:
       // an arrow along course/heading when known, a dot when the vessel
       // reports neither. Trails are a separate line source under them.
-      const shipIcon = (id: string, arrow: boolean) => {
-        if (map.hasImage(id)) return;
-        const s = 32, c = document.createElement('canvas');
-        c.width = s; c.height = s;
-        const ctx = c.getContext('2d')!;
-        ctx.fillStyle = '#fff';
-        ctx.beginPath();
-        if (arrow) {
-          ctx.moveTo(s / 2, 3); ctx.lineTo(s - 9, s - 5); ctx.lineTo(s / 2, s - 10); ctx.lineTo(9, s - 5);
-          ctx.closePath();
-        } else {
-          ctx.arc(s / 2, s / 2, 7, 0, Math.PI * 2);
-        }
-        ctx.fill();
-        map.addImage(id, { width: s, height: s, data: new Uint8Array(ctx.getImageData(0, 0, s, s).data) }, { sdf: true });
-      };
-      shipIcon('ship-arrow', true);
-      shipIcon('ship-dot', false);
       const shipColor: maplibregl.ExpressionSpecification = ['match', ['get', 'type'],
         ...Object.entries(CATEGORY_COLORS).flatMap(([k, v]) => [k, v]), '#B0BEC5'] as unknown as maplibregl.ExpressionSpecification;
       map.addLayer({ id: 'ship-trails', type: 'line', source: 'maritime-trails', minzoom: 5, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: {
@@ -1107,7 +1061,7 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
         'line-opacity': ['interpolate', ['linear'], ['zoom'], 5, 0.25, 9, 0.55],
       }});
       map.addLayer({ id: 'ship-dots', type: 'symbol', source: 'maritime-ships', layout: {
-        'icon-image': ['case', ['has', 'rot'], 'ship-arrow', 'ship-dot'],
+        'icon-image': ['case', ['has', 'rot'], iconId('ship-underway'), iconId('ship-stationary')],
         'icon-rotate': ['coalesce', ['get', 'rot'], 0],
         'icon-rotation-alignment': 'map',
         'icon-size': ['interpolate', ['linear'], ['zoom'], 1, 0.28, 5, 0.42, 10, 0.65],
@@ -1120,6 +1074,8 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
       }, paint: { 'text-color': shipColor, 'text-halo-color': '#000', 'text-halo-width': 1 }});
 
 
+      // Icons over the point layers, added last so they draw on top.
+      addIconOverlays(map);
       setMapReady(true);
       // 'load' means the style parsed; 'idle' means the tiles are drawn.
       // The splash waits for the second, so it lifts onto a finished globe.
@@ -2022,7 +1978,10 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
   const setVis = useCallback((ids: string[], visible: boolean) => {
     const map = mapRef.current;
     if (!map) return;
-    ids.forEach(id => { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none'); });
+    const v = visible ? 'visible' : 'none';
+    ids.forEach(id => {
+      for (const lid of [id, ...(OVERLAYS_BY_LAYER.get(id) ?? [])]) if (map.getLayer(lid)) map.setLayoutProperty(lid, 'visibility', v);
+    });
   }, []);
 
   // Flight data → GeoJSON (GPU rendered)
@@ -2075,33 +2034,15 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
 
       const updateMapIcon = (id: string, color: string, size: number) => {
         if (!map.hasImage(id)) return;
-        const canvas = document.createElement('canvas');
-        canvas.width = size; canvas.height = size;
-        const ctx = canvas.getContext('2d')!;
-        const cx = size / 2, cy = size / 2;
-        ctx.fillStyle = color;
-        ctx.beginPath();
-        ctx.moveTo(cx, cy - size * 0.4);
-        ctx.lineTo(cx - size * 0.12, cy + size * 0.1);
-        ctx.lineTo(cx - size * 0.4, cy + size * 0.2);
-        ctx.lineTo(cx - size * 0.4, cy + size * 0.3);
-        ctx.lineTo(cx - size * 0.12, cy + size * 0.15);
-        ctx.lineTo(cx, cy + size * 0.35);
-        ctx.lineTo(cx + size * 0.12, cy + size * 0.15);
-        ctx.lineTo(cx + size * 0.4, cy + size * 0.3);
-        ctx.lineTo(cx + size * 0.4, cy + size * 0.2);
-        ctx.lineTo(cx + size * 0.12, cy + size * 0.1);
-        ctx.closePath();
-        ctx.fill();
-        map.updateImage(id, { width: size, height: size, data: new Uint8Array(ctx.getImageData(0, 0, size, size).data) });
+        map.updateImage(id, { width: size, height: size, data: aircraftPixels(color, planeArtRef.current, size) });
       };
 
-      updateMapIcon('plane-cyan', palette.flightCivil, 24);
-      updateMapIcon('plane-green', palette.flightPrivate, 24);
-      updateMapIcon('plane-pink', palette.flightGov, 24);
-      updateMapIcon('plane-red', palette.flightMilitary, 24);
-      updateMapIcon('plane-grey', palette.flightUnknown, 24);
-    }, [mapReady, palette]);
+      updateMapIcon('plane-cyan', palette.flightCivil, AIRCRAFT_PX);
+      updateMapIcon('plane-green', palette.flightPrivate, AIRCRAFT_PX);
+      updateMapIcon('plane-pink', palette.flightGov, AIRCRAFT_PX);
+      updateMapIcon('plane-red', palette.flightMilitary, AIRCRAFT_PX);
+      updateMapIcon('plane-grey', palette.flightUnknown, AIRCRAFT_PX);
+    }, [mapReady, palette, planeArtReady]);
 
   // OI's arcs take their three tones from the Style Studio (violet, magenta, indigo unless changed).
   useEffect(() => {
