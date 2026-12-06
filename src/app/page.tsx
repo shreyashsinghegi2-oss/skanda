@@ -3,6 +3,7 @@
 import { maritimeStatusLine } from '@/lib/ais/status';
 import { useEffect, useLayoutEffect, useState, useRef, useCallback, useMemo } from 'react';
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Layers, BarChart3, Newspaper, Search, X, Globe, MapPinned, Route, Radar, Satellite, Moon, ExternalLink, AlertTriangle, Activity, Database, Wifi, Play, Network, Crosshair, Bluetooth, Pentagon, Radio , PenLine, Orbit, Mountain } from 'lucide-react';
 import { type TerrainStatus } from '@/lib/map-terrain';
@@ -1929,11 +1930,15 @@ export default function Dashboard() {
           <img src="/brand/skanda-emblem.png" alt="" width={44} height={44} className="w-9 h-9 md:w-11 md:h-11 shrink-0 select-none" draggable={false} />
           <div className="flex flex-col items-start gap-0.5">
             <h1 className="text-lg md:text-xl font-extrabold tracking-[0.3em] text-[var(--brand-silver)]" style={{ fontFamily: 'var(--font-brand)' }}>SKANDA</h1>
-            <span className="text-[9px] md:text-[10px] tracking-[0.35em] uppercase text-[var(--brand-cyan)]" style={{ fontFamily: 'var(--font-brand-sub)' }}>Engineered by Shreyash</span>
+            <Link href="/about#developer" title="About the developer" className="pointer-events-auto group inline-flex items-center gap-1.5 text-[9px] md:text-[10px] tracking-[0.35em] uppercase text-[var(--brand-cyan)] hover:text-[var(--gold-light)] transition-colors" style={{ fontFamily: 'var(--font-brand-sub)' }}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- a tiny static avatar */}
+              <img src="/team/shreyash-avatar.webp" alt="" width={16} height={16} className="w-4 h-4 rounded-full border border-[var(--brand-cyan)]/60 bg-[var(--brand-silver)] object-cover" />
+              Engineered by Shreyash
+            </Link>
           </div>
         </div>
         <div className="flex items-center gap-3 mt-1.5 pl-[44px] min-w-0 pr-4">
-          <span className="text-[9px] md:text-[9px] text-[var(--text-muted)] font-mono tracking-[0.2em] md:tracking-[0.3em] uppercase opacity-40 truncate">
+          <span className="text-[9px] md:text-[9px] text-[var(--text-muted)] font-mono tracking-[0.2em] md:tracking-[0.3em] uppercase opacity-60 truncate">
             REAL-TIME GLOBAL MONITORING <span className="hidden md:inline">· FLIGHTS · MARITIME · SATELLITES · CCTV · WEATHER · CYBER THREATS</span>
           </span>
         </div>

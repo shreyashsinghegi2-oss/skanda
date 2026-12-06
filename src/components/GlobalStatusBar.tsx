@@ -163,6 +163,17 @@ export default function GlobalStatusBar({ revealed = true }: { revealed?: boolea
           >
             <span className="text-[9px] font-bold tracking-[0.15em] uppercase">Privacy</span>
           </Link>
+          {/* The story, the developer and the research paper */}
+          <Link href="/about" title="About SKANDA and its developer" aria-label="About SKANDA and its developer"
+            className="h-full px-3 hidden sm:flex items-center text-white/40 hover:text-[var(--gold-primary)] hover:bg-white/[0.04] border-r border-white/[0.04] transition-all duration-200"
+          >
+            <span className="text-[9px] font-bold tracking-[0.15em] uppercase">About</span>
+          </Link>
+          <Link href="/paper" title="Research paper" aria-label="Research paper"
+            className="h-full px-3 hidden lg:flex items-center text-white/40 hover:text-[var(--gold-primary)] hover:bg-white/[0.04] border-r border-white/[0.04] transition-all duration-200"
+          >
+            <span className="text-[9px] font-bold tracking-[0.15em] uppercase">Paper</span>
+          </Link>
         </div>
 
         {/* ── CENTER: Scrolling ticker ── */}
