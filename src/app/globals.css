@@ -192,6 +192,23 @@ html:has(.docs-root) body {
   scroll-behavior: smooth;
 }
 
+/* Printed pages (the research paper) are black on white, margins included. */
+@media print {
+  :root { color-scheme: light; }
+  html, body { background: #fff !important; }
+}
+
+/* ── Scroll-driven landing (/about) ──
+   Like .docs-root it releases the viewport lock, but it leaves overflow
+   visible so the window itself scrolls: a scrolling body would become the
+   sticky hero's scroll container and the hero would never stick. */
+html:has(.landing-root),
+html:has(.landing-root) body {
+  height: auto;
+  overflow: visible;
+  overflow-x: clip;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html:has(.docs-root),
   html:has(.docs-root) body { scroll-behavior: auto; }
