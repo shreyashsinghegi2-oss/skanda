@@ -15,7 +15,7 @@ Real-time open-source intelligence on one globe · Engineered by **Shreyash**
 [![MapLibre GL](https://img.shields.io/badge/MapLibre_GL-WebGL-C0C6D4?style=flat-square)](https://maplibre.org)
 [![Tests](https://img.shields.io/badge/tests-2%2C000%2B-00D4FF?style=flat-square)](#development)
 
-[What it is](#what-skanda-is) · [Screenshots](#screenshots) · [Capabilities](#capabilities) · [Quick start](#quick-start) · [Configuration](#configuration) · [Architecture](#architecture) · [Roadmap](#roadmap)
+[What it is](#what-skanda-is) · [Author](#about-the-author) · [Live vs curated](#what-is-live-and-what-is-curated) · [Capabilities](#capabilities) · [Quick start](#quick-start) · [Configuration](#configuration) · [Architecture](#architecture) · [Repository structure](#repository-structure) · [Roadmap](#roadmap) · [Research paper](#research-paper)
 
 <img src="docs/screenshots/globe.jpg" alt="SKANDA globe with public cameras, conflict zones and submarine cables" width="100%" />
 
@@ -42,6 +42,43 @@ The signals that matter in a crisis are public but scattered. Ship positions, fl
 ### How it works, in one line
 
 **Watch** what is happening now → **Remember** what happened → **Warn** you when it happens where you care → **Understand** it with AI on your own key.
+
+---
+
+## About the author
+
+<table>
+  <tr>
+    <td width="160"><img src="public/team/shreyash-avatar.webp" alt="Shreyash, creator of SKANDA" width="140" /></td>
+    <td>
+      <b>Shreyash</b> designed and built SKANDA and maintains it.<br/>
+      <i>Engineered by Shreyash.</i><br/><br/>
+      GitHub: <a href="https://github.com/shreyashsinghegi2-oss">@shreyashsinghegi2-oss</a><br/>
+      In the app: the <code>/about</code> page has the developer profile, and <code>/paper</code> has the full research paper.
+    </td>
+  </tr>
+</table>
+
+---
+
+## What is live and what is curated
+
+Every layer in the app carries one of these labels, and every popup names its source.
+
+| Feature | Status | Notes |
+| --- | --- | --- |
+| Aircraft | Live | adsb.lol keyless; OpenSky key raises limits |
+| AIS ships with trails, type filters and popups | Live, partial coverage | Digitraffic (Baltic) and Open Waters (seas around India) keyless; aisstream.io with a key until 31 Dec 2026 |
+| Ports and chokepoints, including 17 Indian ports | Curated | Shown where no live AIS covers an area |
+| Satellite imagery, 60-day date slider | Live, daily | NASA GIBS |
+| Satellites in orbit | Live, computed | CelesTrak and SatNOGS orbital elements |
+| Earthquakes, fires, severe weather, wind, rain | Live | USGS, NASA FIRMS, NASA EONET, GDACS, NOAA, RainViewer |
+| India warnings and earthquakes | Live | NDMA SACHET CAP alerts; NCS, with USGS fallback that says so |
+| Conflict events | Live, places approximate | GDELT keyless; ACLED or UCDP with a free key |
+| Conflict zones | Curated | Hand-kept list |
+| Area alerts | Live | Telegram or webhook |
+| 24-hour replay | Recorded | Snapshots on a schedule you run |
+| OI Assist and OI Forecast | Your own AI key | Key stays in the browser |
 
 ---
 
@@ -231,6 +268,16 @@ flowchart LR
 - **Client:** a MapLibre GL globe draws every layer with the GPU. Panels and controls are React.
 - **Storage:** alert rules and replay snapshots are files on disk by default (`ALERTS_DATA_FILE`, `HISTORY_DIR`), behind an interface you can swap.
 
+### How a layer is built
+
+Every layer follows the same path, so adding one is predictable:
+
+1. **Route** under `src/app/api/<layer>/route.ts` fetches the source, normalises it to one shape, labels its status, caches it and backs off on 429s. On upstream failure it returns a non-2xx status with an `error` key.
+2. **Client hook** fetches the route for the current viewport.
+3. **Toggle** in the layer panel (`src/components/LayerPanel.tsx`).
+4. **Rendering** as a MapLibre GL WebGL layer in `src/components/SkandaMap.tsx`, never DOM markers for large sets.
+5. **Popup** that shows the fields, the source and the live/curated label.
+
 ### Tech stack
 
 | Layer | Technology |
@@ -242,6 +289,26 @@ flowchart LR
 | Animation | Framer Motion |
 | Icons | Lucide |
 | Deployment | Docker, or any Node 22 host |
+
+---
+
+## Repository structure
+
+| Path | What lives there |
+| --- | --- |
+| `src/app/page.tsx` | The live map console at `/` |
+| `src/app/about`, `src/app/paper` | Developer landing page and the research paper |
+| `src/app/docs` | Built-in API documentation at `/docs` |
+| `src/app/api/*` | One route group per feed (`aircraft`, `maritime`, `imagery`, `alerts`, `history`, `conflict-events`, `india`, `oi`, `mcp`, …) |
+| `src/components` | React UI: map, layer panel, imagery and replay bars, alert form, OI and RECON panels, landing page |
+| `src/lib` | Shared logic: `ais/` feeds and store, `alerts/` engine and notifiers, `history/` snapshot store, source cache, AI engines |
+| `intel/` | Optional entity-resolution service (OpenSanctions, Wikidata) |
+| `public/` | Brand assets, icons, map styles, paper PDF, developer portrait |
+| `docs/` | `RESEARCH_PAPER.md` and README screenshots |
+| `tools/` | Build scripts for the map worker, place index and camera catalogues |
+| `Dockerfile`, `docker-compose.yml`, `nginx/` | Self-hosting |
+
+Tests sit next to the code they cover as `*.test.ts`.
 
 ---
 
@@ -287,8 +354,16 @@ Every pull request is type-checked and tested in CI.
 - [ ] A worldwide free AIS source to replace aisstream.io after 31 December 2026
 - [x] Live ship coverage around Indian waters (Open Waters, keyless; partial, depends on community receivers)
 - [ ] Indian public cameras, where a reusable feed exists
-- [ ] Database-backed alerts and history for multi-instance deployments
+- [x] `/about` landing page with the developer profile, and the research paper at `/paper`
+- [ ] Login protection for the RECON scanning tools
+- [ ] Database-backed alerts and history for multi-instance and serverless deployments
 - [ ] Hosted public demo
+
+---
+
+## Research paper
+
+The design, data sources, safeguards and limits of SKANDA are written up in a research paper by Shreyash: read it in the app at `/paper`, as Markdown in [`docs/RESEARCH_PAPER.md`](docs/RESEARCH_PAPER.md), or as a [PDF](public/files/skanda-research-paper.pdf). No user study or field evaluation has been done yet; the paper describes the software as built and tested.
 
 ---
 
@@ -320,7 +395,14 @@ The SKANDA emblem, app icons, banner and brand board are in [`public/brand/`](pu
 
 ## Contributing
 
-Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md) first. Report security issues privately as described in [SECURITY.md](SECURITY.md).
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md) first.
+
+- New data sources are the most useful contribution. Follow [How a layer is built](#how-a-layer-is-built).
+- Prefer free or keyless sources, respect each provider's terms and rate limits, and label curated, delayed or approximate data as such.
+- Add Vitest tests for every new route; tests that call live services run only under `npm run test:live`.
+- The RECON scanning tools are for authorised use only. Do not widen them without authentication.
+
+Report security issues privately as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
