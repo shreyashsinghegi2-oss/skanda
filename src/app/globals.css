@@ -2667,3 +2667,44 @@ path.oi-graph-in { animation: oi-edge-in 0.9s ease-out both; }
   .vision-lock, .vision-flash, .vision-chip, .vision-grow, .vision-rise { animation: none; }
   .vision-region { transition: none; }
 }
+
+/* ── SKANDA rail icons: each moves while its button is hovered or focused ── */
+.skanda-ri * { transform-box: fill-box; }
+.skanda-ri .ri-spin, .skanda-ri .ri-orbit, .skanda-ri .ri-sweep, .skanda-ri .ri-pan, .skanda-ri .ri-lock { transform-box: view-box; }
+:is(button, a):is(:hover, :focus-visible) .skanda-ri .ri-spin { animation: ri-spin 2.4s linear infinite; }
+:is(button, a):is(:hover, :focus-visible) .skanda-ri .ri-takeoff { animation: ri-takeoff 1.6s cubic-bezier(.45,0,.2,1) infinite; }
+:is(button, a):is(:hover, :focus-visible) .skanda-ri .ri-runway { animation: ri-runway .5s linear infinite; }
+:is(button, a):is(:hover, :focus-visible) .skanda-ri .ri-bob { animation: ri-bob 1.4s ease-in-out infinite; }
+:is(button, a):is(:hover, :focus-visible) .skanda-ri .ri-wave { animation: ri-wave 1.4s linear infinite; }
+:is(button, a):is(:hover, :focus-visible) .skanda-ri .ri-blink { animation: ri-blink .9s steps(2, jump-none) infinite; }
+:is(button, a):is(:hover, :focus-visible) .skanda-ri .ri-orbit { animation: ri-spin 3s linear infinite; }
+:is(button, a):is(:hover, :focus-visible) .skanda-ri .ri-pan { animation: ri-pan 2s ease-in-out infinite; }
+:is(button, a):is(:hover, :focus-visible) .skanda-ri .ri-pulse { stroke-dasharray: 40; animation: ri-draw 1.2s linear infinite; }
+:is(button, a):is(:hover, :focus-visible) .skanda-ri .ri-lock { animation: ri-lock 1.2s ease-out infinite; }
+:is(button, a):is(:hover, :focus-visible) .skanda-ri .ri-drop { animation: ri-drop 1.2s cubic-bezier(.3,0,.3,1) infinite; }
+:is(button, a):is(:hover, :focus-visible) .skanda-ri .ri-packets { animation: ri-packets .8s linear infinite; }
+:is(button, a):is(:hover, :focus-visible) .skanda-ri .ri-snap { animation: ri-snap 1.4s ease-in-out infinite; }
+:is(button, a):is(:hover, :focus-visible) .skanda-ri .ri-sweep { animation: ri-sweep 2.4s ease-in-out infinite; }
+/* Take-off: rolls along the runway, lifts, climbs out of frame, and returns. */
+@keyframes ri-takeoff {
+  0%   { transform: translate(-6px, 5px) scale(.8); opacity: 0; }
+  15%  { transform: translate(-4px, 4px) scale(.82); opacity: 1; }
+  45%  { transform: translate(0, 0) scale(.95); }
+  80%  { transform: translate(6px, -6px) scale(1.05); opacity: 1; }
+  100% { transform: translate(9px, -9px) scale(1.08); opacity: 0; }
+}
+@keyframes ri-runway { to { stroke-dashoffset: -4; } }
+@keyframes ri-spin { to { transform: rotate(360deg); } }
+@keyframes ri-bob { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-1px) rotate(-3deg); } }
+@keyframes ri-wave { to { transform: translateX(-4.5px); } }
+@keyframes ri-blink { 50% { opacity: .15; } }
+@keyframes ri-pan { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(8deg); } }
+@keyframes ri-draw { from { stroke-dashoffset: 40; } to { stroke-dashoffset: 0; } }
+@keyframes ri-lock { 0% { transform: scale(1.6); opacity: 0; } 60% { transform: scale(1); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes ri-drop { 0% { transform: translateY(-5px); opacity: 0; } 40% { transform: translateY(0); opacity: 1; } 55% { transform: translateY(-1.5px); } 70%, 100% { transform: translateY(0); } }
+@keyframes ri-packets { to { stroke-dashoffset: -7.5; } }
+@keyframes ri-snap { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(1px, 1px); opacity: .3; } }
+@keyframes ri-sweep { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(-1); } }
+@media (prefers-reduced-motion: reduce) {
+  .skanda-ri * { animation: none !important; }
+}
