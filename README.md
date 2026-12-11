@@ -21,6 +21,16 @@ Real-time open-source intelligence on one globe · Engineered by **Shreyash**
 
 </div>
 
+> **Attribution:** SKANDA is built on top of [OSIRIS](https://github.com/simplifaisoul/osiris) by simplifaisoul (MIT License). See the LICENSE file for original copyright.
+
+## What I Built on Top of OSIRIS
+
+- 21 new test files (increasing test suite from 200 to 221 files)
+- AIS Ship Tracking
+- India-specific Feeds (NDMA warnings)
+- 24-Hour Replay
+- BYOK AI integrations
+
 ---
 
 ## What SKANDA is
