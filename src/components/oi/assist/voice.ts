@@ -32,7 +32,7 @@ function recognitionCtor(): RecognitionCtor | null {
 }
 
 /** Speech to text: what is being heard as it is heard, and the final words once the speaker stops. */
-export function useDictation(onFinal: (text: string) => void) {
+export function useDictation(onFinal: (text: string) => void, lang?: string) {
   const [supported] = useState(() => recognitionCtor() !== null);
   const [listening, setListening] = useState(false);
   const [heard, setHeard] = useState('');
@@ -40,14 +40,15 @@ export function useDictation(onFinal: (text: string) => void) {
   const rec = useRef<Recognition | null>(null);
   const finalRef = useRef('');
   const onFinalRef = useRef(onFinal);
-  useEffect(() => { onFinalRef.current = onFinal; });
+  const langRef = useRef(lang);
+  useEffect(() => { onFinalRef.current = onFinal; langRef.current = lang; });
   useEffect(() => () => rec.current?.abort(), []);
 
   const start = useCallback(() => {
     const Ctor = recognitionCtor();
     if (!Ctor || rec.current) return;
     const r = new Ctor();
-    r.lang = navigator.language || 'en-US';
+    r.lang = langRef.current || navigator.language || 'en-US';
     r.interimResults = true;
     r.continuous = false;
     finalRef.current = '';

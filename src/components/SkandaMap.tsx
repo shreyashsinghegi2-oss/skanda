@@ -22,6 +22,8 @@ import type { SatState } from '@/lib/orbit';
 import { orbitUrl, readEphemeris } from '@/lib/satellite-live';
 import CctvPreviews, { type PreviewCamera } from '@/components/CctvPreviews';
 import MapControls from '@/components/MapControls';
+import { applyNavyTint } from '@/lib/basemap/navy-tint';
+import { GlobeHaloBack, GlobeHaloFront, useGlobeHalo } from '@/components/GlobeHalo';
 import WindBar from '@/components/WindBar';
 import RainBar from '@/components/RainBar';
 import { DOCK } from '@/components/TimeBox';
@@ -73,6 +75,19 @@ const FLIGHT_LAYERS: Record<string, [icon: string, colour: 'flightCivil' | 'flig
 };
 
 /** Where a click on an aircraft takes the camera: close enough to see the ground it is crossing. */
+/** The space round the globe. Midnight navy, not black, with a cool horizon so
+ *  the globe's edge separates from the sky; MapLibre's own atmosphere fades out
+ *  as the camera closes in. The cyan rim itself is drawn by GlobeHalo. */
+const GLOBE_SKY: maplibregl.SkySpecification = {
+  'sky-color': '#061426',
+  'sky-horizon-blend': 0.5,
+  'horizon-color': '#0E3358',
+  'horizon-fog-blend': 0.35,
+  'fog-color': '#0A1D35',
+  'fog-ground-blend': 0.9,
+  'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 0.9, 4, 0.6, 7, 0],
+};
+
 const AIRCRAFT_FLIGHT_MIN_ZOOM = 7;
 const AIRCRAFT_FLIGHT_MAX_ZOOM = 10;
 
@@ -541,6 +556,9 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
          may have read it before it had a size, and a map that starts at the
          400x300 fallback never recovers on its own. */
       map.resize();
+
+      // Lift the dark basemap's land and sea into the console's navy (core theme only).
+      if (theme !== 'ghost') applyNavyTint(map);
 
       // Theme colors
       const isGhost = theme === 'ghost';
@@ -2645,7 +2663,7 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
     // Switch to globe and fly to the sweep location
     try {
       applyMapProjection(map, 'globe');
-      map.setSky({ 'sky-color': '#0A0A0F', 'sky-horizon-blend': 0.02, 'horizon-color': '#0A0A0F', 'horizon-fog-blend': 0.02 });
+      map.setSky({ ...GLOBE_SKY, 'sky-horizon-blend': 0.02, 'horizon-fog-blend': 0.02 });
     } catch { /* projection may not be supported */ }
 
     map.flyTo({ center: centerCoord, zoom: 14, pitch: 50, bearing: -20, duration: 3000, essential: true });
@@ -2730,14 +2748,7 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
           // the user has already placed.
           if (previousMode !== projection && map.getPitch() < 0.5) map.easeTo({ pitch: 20, duration: 1200 });
           try {
-            if (configureSky) map.setSky({
-              'sky-color': '#04040A',
-              'sky-horizon-blend': 0.5,
-              'horizon-color': '#0a0a1a',
-              'horizon-fog-blend': 0.3,
-              'fog-color': '#04040A',
-              'fog-ground-blend': 0.9,
-            });
+            if (configureSky) map.setSky(GLOBE_SKY);
           } catch (e) { console.warn('[SKANDA] Suppressed error:', e instanceof Error ? e.message : e); }
         } else {
           if (map.getPitch() > 0.5) map.easeTo({ pitch: 0, duration: 350 });
@@ -3657,9 +3668,16 @@ function SkandaMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
     return () => { map.off('zoomend', onZoom); };
   }, [mapReady, selectedSat, clearSat]);
 
+  // The globe's cyan atmosphere: measured from the camera, drawn in the DOM.
+  const haloBackRef = useRef<HTMLDivElement>(null);
+  const haloFrontRef = useRef<HTMLDivElement>(null);
+  useGlobeHalo(mapRef, mapReady, projection === 'globe', [haloBackRef, haloFrontRef]);
+
   return (
     <>
+      <GlobeHaloBack ref={haloBackRef} />
       <div ref={containerRef} className="absolute inset-0 w-full h-full" />
+      <GlobeHaloFront ref={haloFrontRef} />
       {mapReady && mapRef.current && (
         <CctvPreviews
           mapRef={mapRef}

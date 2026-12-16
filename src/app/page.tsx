@@ -4,8 +4,10 @@ import { maritimeStatusLine } from '@/lib/ais/status';
 import { useEffect, useLayoutEffect, useState, useRef, useCallback, useMemo } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
+import ConsoleBackdrop from '@/components/ConsoleBackdrop';
+import VoiceAssistant from '@/components/VoiceAssistant';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Layers, BarChart3, Newspaper, Search, X, Globe, MapPinned, Route, Radar, Satellite, Moon, ExternalLink, AlertTriangle, Activity, Database, Wifi, Play, Network, Crosshair, Bluetooth, Pentagon, Radio , PenLine, Orbit, Mountain } from 'lucide-react';
+import { Layers, BarChart3, Newspaper, Search, X, Globe, MapPinned, Route, Radar, Satellite, Moon, ExternalLink, AlertTriangle, Activity, Database, Wifi, Play, Network, Crosshair, Bluetooth, Pentagon, Radio , PenLine, Orbit, Mountain, AudioLines } from 'lucide-react';
 import { type TerrainStatus } from '@/lib/map-terrain';
 import { loadCameraCatalog, mergeCameraCatalog } from '@/lib/camera-catalog';
 import IntelFeed from '@/components/IntelFeed';
@@ -107,7 +109,7 @@ const ZuluClock = () => {
     }, 1000);
     return () => clearInterval(iv);
   }, []);
-  return <span className="text-[var(--cyan-primary)] font-bold tabular-nums">{time || 'ZULU --:--:--Z'}</span>;
+  return <span className="font-semibold tabular-nums">{time || 'ZULU --:--:--Z'}</span>;
 };
 
 /** Real entity count — no fake throughput metrics */
@@ -116,7 +118,7 @@ const ActiveEntityCount = ({ data }: { data: Record<string, unknown[]> }) => {
     if (!data) return 0;
     return Object.values(data).reduce((sum, v) => sum + (Array.isArray(v) ? v.length : 0), 0);
   }, [data]);
-  return <span className="text-[var(--alert-green)] font-bold tabular-nums">{count.toLocaleString()}</span>;
+  return <span className="console-status__value tabular-nums">{count.toLocaleString()}</span>;
 };
 
 /** Extracts a watchable YouTube URL from embed/channel URLs */
@@ -403,7 +405,8 @@ export default function Dashboard() {
   }), [transitStatus, maritimeStatus, conflictStatus, indiaAlertsStatus, indiaQuakesStatus]);
   const [mapCenter, setMapCenter] = useState<{ lat: number; lng: number; bounds?: { west: number; south: number; east: number; north: number } } | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [mobilePanel, setMobilePanel] = useState<'layers'|'markets'|'intel'|'search'|'recon'|'remote'|'oi'|null>(null);
+  const [mobilePanel, setMobilePanel] = useState<'layers'|'markets'|'intel'|'search'|'recon'|'remote'|'oi'|'voice'|null>(null);
+  const [showVoice, setShowVoice] = useState(false);
 
   // ── SKANDA OI ── the run lives here, not in the panel, so the globe keeps
   // drawing it while the panel is closed. State goes to the map's OI layer
@@ -1733,6 +1736,9 @@ export default function Dashboard() {
 
 
 
+      {/* ── SPACE: the quiet layered backdrop under the transparent map canvas ── */}
+      <ConsoleBackdrop />
+
       {/* ── MAP ── */}
       <ErrorBoundary name="Map">
         <SkandaMap 
@@ -1800,8 +1806,8 @@ export default function Dashboard() {
 
       {/* ── DIRECTIONS — opens beside the right-hand tool rail, under the top bar ── */}
       <div
-        className={`absolute ${isMobile ? 'top-3' : 'top-[64px]'} z-[400] w-[min(92vw,384px)] pointer-events-auto`}
-        style={isMobile ? { left: '50%', transform: 'translateX(-50%)' } : { right: '56px' }}
+        className={`absolute ${isMobile ? 'top-3' : 'top-[118px]'} z-[400] w-[min(92vw,384px)] pointer-events-auto`}
+        style={isMobile ? { left: '50%', transform: 'translateX(-50%)' } : { right: '72px' }}
       >
         {navSession ? (
           <motion.div initial={{ opacity: 0, y: -12 }} animate={{ opacity: 1, y: 0 }}>
@@ -1870,7 +1876,7 @@ export default function Dashboard() {
       {/* ── SEARCH — a spotlight at the top of the map: places, addresses, coordinates ── */}
       <AnimatePresence>
         {showDesktopSearch && !isMobile && (
-          <div data-hud className="absolute top-[92px] left-1/2 -translate-x-1/2 z-[450] w-[min(560px,calc(100vw-180px))] pointer-events-auto">
+          <div data-hud className="absolute top-[118px] left-1/2 -translate-x-1/2 z-[450] w-[min(560px,calc(100vw-180px))] pointer-events-auto">
             <motion.div initial={{ opacity: 0, y: -8, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -8, scale: 0.98 }} transition={{ duration: 0.16 }}>
               <SearchBar center={mapCenter} onClose={() => setShowDesktopSearch(false)} onDirections={openDirectionsTo}
                 onLocate={(lat, lng, zoom) => setFlyToLocation({ lat, lng, zoom, ts: Date.now() })} />
@@ -1884,9 +1890,9 @@ export default function Dashboard() {
       {watchedFlights.length > 0 && (
         <motion.div
           initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }}
-          className="absolute top-3 z-[380] w-[min(92vw,290px)] pointer-events-auto
-                     max-h-[calc(100vh-180px)] overflow-y-auto styled-scrollbar"
-          style={{ left: isMobile ? '12px' : '120px' }}
+          className="absolute z-[380] w-[min(92vw,290px)] pointer-events-auto
+                     max-h-[calc(100vh-200px)] overflow-y-auto styled-scrollbar"
+          style={{ left: isMobile ? '12px' : '76px', top: isMobile ? '76px' : '118px' }}
         >
           <FlightWatchPanel
             watched={watchedFlights}
@@ -1903,10 +1909,10 @@ export default function Dashboard() {
         data-hud
         initial={{ opacity: 0, y: 20 }} animate={revealed ? { opacity: 1, y: 0 } : { opacity: 0, y: 20 }} transition={hudIn(0.45)}
         className="absolute bottom-[75px] md:bottom-[100px] z-[200] flex flex-col gap-1.5 pointer-events-none"
-        style={{ left: isMobile ? '12px' : '120px' }}
+        style={{ left: isMobile ? '12px' : '76px' }}
       >
         {/* Unified Control Strip */}
-        <div className="flex items-center gap-[3px] p-[3px] pointer-events-auto rounded-xl border border-[var(--border-primary)] bg-[var(--bg-panel)] backdrop-blur-2xl shadow-[0_8px_32px_rgba(0,0,0,0.55)]">
+        <div className="skanda-glass flex items-center gap-[3px] p-1 pointer-events-auto rounded-xl">
           <ViewSegment layoutId="view-projection" active={mapProjection === 'globe'} onClick={() => setMapProjection('globe')} title="3D Globe" icon={Globe} label="3D" />
           <ViewSegment layoutId="view-projection" active={mapProjection === 'mercator'} onClick={selectFlatMap} title="2D Map" icon={MapPinned} label="2D" />
           <div className="w-px h-5 mx-1 bg-[var(--border-secondary)]" />
@@ -1923,51 +1929,84 @@ export default function Dashboard() {
         )}
       </motion.div>
 
-      {/* ── HEADER ── */}
-      <motion.div data-hud initial={{ opacity: 0, y: -20 }} animate={revealed ? { opacity: 1, y: 0 } : { opacity: 0, y: -20 }} transition={hudIn(0.15)} className={`absolute top-4 z-[200] pointer-events-none flex flex-col`} style={{ left: isMobile ? '24px' : '64px', right: '24px' }}>
-        <div className="flex items-center gap-3 w-fit">
-          {/* eslint-disable-next-line @next/next/no-img-element -- a small static brand mark */}
-          <img src="/brand/skanda-emblem.png" alt="" width={44} height={44} className="w-9 h-9 md:w-11 md:h-11 shrink-0 select-none" draggable={false} />
-          <div className="flex flex-col items-start gap-0.5">
-            <h1 className="text-lg md:text-xl font-extrabold tracking-[0.3em] text-[var(--brand-silver)]" style={{ fontFamily: 'var(--font-brand)' }}>SKANDA</h1>
-            <Link href="/about#developer" title="About the developer" className="pointer-events-auto group inline-flex items-center gap-1.5 text-[9px] md:text-[10px] tracking-[0.35em] uppercase text-[var(--brand-cyan)] hover:text-[var(--gold-light)] transition-colors" style={{ fontFamily: 'var(--font-brand-sub)' }}>
-              {/* eslint-disable-next-line @next/next/no-img-element -- a tiny static avatar */}
-              <img src="/team/shreyash-avatar.webp" alt="" width={16} height={16} className="w-4 h-4 rounded-full border border-[var(--brand-cyan)]/60 bg-[var(--brand-silver)] object-cover" />
-              Engineered by Shreyash
-            </Link>
-          </div>
+      {/* ── TOP NAVIGATION ──
+          One glass bar: the SKANDA identity, the site's sections, the developer
+          and the console button. Links point at the landing page's sections. */}
+      <motion.header data-hud initial={{ opacity: 0, y: -20 }} animate={revealed ? { opacity: 1, y: 0 } : { opacity: 0, y: -20 }} transition={hudIn(0.15)}
+        className="absolute top-3 z-[200] pointer-events-none" style={{ left: isMobile ? '12px' : '76px', right: isMobile ? '12px' : '12px' }}>
+        <div className="skanda-glass pointer-events-auto flex items-center gap-4 h-[52px] pl-2.5 pr-2.5 md:pr-3 rounded-2xl">
+          <Link href="/about" title="About SKANDA" className="flex items-center gap-2.5 shrink-0 min-w-0">
+            {/* eslint-disable-next-line @next/next/no-img-element -- a small static brand mark */}
+            <img src="/brand/skanda-emblem.png" alt="" width={36} height={36} className="w-8 h-8 md:w-9 md:h-9 shrink-0 select-none drop-shadow-[0_0_10px_rgba(0,217,255,0.35)]" draggable={false} />
+            <span className="flex flex-col leading-none min-w-0">
+              <span className="text-[15px] md:text-[17px] font-extrabold tracking-[0.3em] text-[#F0F6FF]" style={{ fontFamily: 'var(--font-brand)' }}>SKANDA</span>
+              <span className="mt-1 text-[8px] md:text-[9px] tracking-[0.32em] uppercase text-[var(--gold-light)] truncate" style={{ fontFamily: 'var(--font-brand-sub)' }}>Engineered by Shreyash</span>
+            </span>
+          </Link>
+
+          <nav aria-label="Site" className="hidden xl:flex flex-1 items-center justify-center gap-7">
+            {[
+              ['Mission', '/about#mission'],
+              ['Capabilities', '/about#capabilities'],
+              ['How it works', '/about#how'],
+              ['Developer', '/about#developer'],
+              ['Paper', '/paper'],
+            ].map(([label, href]) => (
+              <Link key={href} href={href} className="console-nav-link">{label}</Link>
+            ))}
+          </nav>
+          <div className="flex-1 xl:hidden" />
+
+          <Link href="/about#developer" title="About the developer"
+            className="hidden lg:inline-flex items-center gap-2 h-[34px] pl-1 pr-3 rounded-full border border-[var(--glass-border)] bg-[rgba(240,246,255,0.03)] hover:border-[var(--glass-border-strong)] transition-colors shrink-0">
+            {/* eslint-disable-next-line @next/next/no-img-element -- a tiny static avatar */}
+            <img src="/team/shreyash-avatar.webp" alt="" width={26} height={26} className="w-[26px] h-[26px] rounded-full border border-[var(--gold-primary)]/50 bg-[var(--brand-silver)] object-cover" />
+            <span className="text-[10.5px] tracking-[0.2em] uppercase text-[#F0F6FF]" style={{ fontFamily: 'var(--font-brand-sub)' }}>Shreyash</span>
+          </Link>
+
+          {/* The console is this page, so the button brings the whole globe back into view. */}
+          <button type="button" aria-current="page" title="Back to the whole-globe view (R)"
+            onClick={() => { setMapProjection('globe'); setFlyToLocation({ lat: 20, lng: 0, zoom: 2.5, ts: Date.now() }); }}
+            className="console-launch hidden md:inline-flex shrink-0">
+            Launch Console <span aria-hidden="true">→</span>
+          </button>
+
+          {isMobile && (
+            <span className="flex items-center gap-1.5 text-[9px] font-mono tracking-[0.18em] text-[var(--text-muted)] shrink-0" title="Backend connection status">
+              <span className={`live-dot ${backendStatus === 'connected' ? '' : 'live-dot--down'}`} />
+              <span className={backendStatus === 'connected' ? 'text-[var(--live-green)]' : 'text-[var(--alert-red)]'}>{backendStatus === 'connected' ? 'LIVE' : backendStatus.toUpperCase()}</span>
+            </span>
+          )}
         </div>
-        <div className="flex items-center gap-3 mt-1.5 pl-[44px] min-w-0 pr-4">
-          <span className="text-[9px] md:text-[9px] text-[var(--text-muted)] font-mono tracking-[0.2em] md:tracking-[0.3em] uppercase opacity-60 truncate">
-            REAL-TIME GLOBAL MONITORING <span className="hidden md:inline">· FLIGHTS · MARITIME · SATELLITES · CCTV · WEATHER · CYBER THREATS</span>
+        <div className="hidden md:block mt-2 pl-3 md:pr-[220px] lg:pr-[660px] text-[9px] font-mono tracking-[0.28em] uppercase text-[var(--text-muted)]/70 truncate">
+          Real-time global monitoring <span className="hidden lg:inline">· flights · maritime · satellites · cctv · weather · cyber threats</span>
+        </div>
+      </motion.header>
+
+
+      {/* ── LIVE STATUS (desktop) ── */}
+      <motion.div data-hud initial={{ opacity: 0 }} animate={{ opacity: revealed ? 1 : 0 }} transition={hudIn(0.35)} className="status-bar-desktop absolute top-[72px] right-3 z-[200] pointer-events-none">
+        <div className="skanda-glass console-status">
+          <span className="hidden lg:inline-flex items-center gap-1.5 text-[#F0F6FF]"><ZuluClock /></span>
+          <span className="hidden lg:block console-status__sep" />
+          <span className="flex items-center gap-1.5" title="Backend connection status">
+            STATUS:
+            <span className={`live-dot ${backendStatus === 'connected' ? '' : 'live-dot--down'}`} />
+            <span className={`font-semibold ${backendStatus === 'connected' ? 'text-[var(--live-green)]' : 'text-[var(--alert-red)]'}`}>{backendStatus === 'connected' ? 'LIVE' : backendStatus.toUpperCase()}</span>
           </span>
+          <span className="hidden lg:block console-status__sep" />
+          <span className="hidden lg:inline-flex items-center gap-1" title="Number of active data layers">
+            <span className="console-status__value">{Object.values(activeLayers).filter(Boolean).length}</span>
+            <span>LAYERS</span>
+          </span>
+          <span className="hidden lg:inline-flex items-center gap-1" title="Tracked entities on map">
+            <ActiveEntityCount data={data} />
+            <span>ENTITIES</span>
+          </span>
+          {spaceWeather && <span className="hidden lg:inline" title={spaceWeather.kp_index == null ? 'Geomagnetic Storm Index — no reading from NOAA' : `Geomagnetic Storm Index — Kp${spaceWeather.kp_index}`}>SOLAR: <span style={{ color: spaceWeather.storm_color, fontWeight: 700 }}>{spaceWeather.kp_index == null ? 'N/A' : `Kp${spaceWeather.kp_index}`}</span></span>}
+          <span className="console-status__sep" />
+          <span className="tracking-[0.2em] text-[var(--text-muted)]/80">{APP_VERSION}</span>
         </div>
-      </motion.div>
-
-
-      {/* ── TOP-RIGHT STATUS (desktop) ── */}
-      <motion.div data-hud initial={{ opacity: 0 }} animate={{ opacity: revealed ? 1 : 0 }} transition={hudIn(0.35)} className="status-bar-desktop absolute top-4 right-6 z-[200] pointer-events-none flex items-center gap-3 text-[10px] font-mono tracking-widest text-[var(--text-muted)]">
-
-        <span className="hidden lg:inline-flex items-center gap-1.5">
-          <ZuluClock />
-        </span>
-
-        <span className="flex items-center gap-1" title="Backend connection status">STATUS: <span className={backendStatus === 'connected' ? 'text-[var(--alert-green)]' : 'text-[var(--alert-red)]'}>{backendStatus === 'connected' ? 'LIVE' : backendStatus.toUpperCase()}</span></span>
-
-        <span className="hidden lg:inline-flex items-center gap-1" title="Number of active data layers">
-          <span className="text-[var(--cyan-primary)] font-bold">{Object.values(activeLayers).filter(Boolean).length}</span>
-          <span className="opacity-60">LAYERS</span>
-        </span>
-
-        <span className="hidden lg:inline-flex items-center gap-1" title="Tracked entities on map">
-          <ActiveEntityCount data={data} />
-          <span className="opacity-60">ENTITIES</span>
-        </span>
-
-        {spaceWeather && <span className="hidden lg:inline" title={spaceWeather.kp_index == null ? 'Geomagnetic Storm Index — no reading from NOAA' : `Geomagnetic Storm Index — Kp${spaceWeather.kp_index}`}>SOLAR: <span style={{ color: spaceWeather.storm_color, fontWeight: 700 }}>{spaceWeather.kp_index == null ? 'N/A' : `Kp${spaceWeather.kp_index}`}</span></span>}
-
-        <span className="text-[11px] font-bold tracking-[0.2em] text-[var(--text-muted)] opacity-50">{APP_VERSION}</span>
-        
       </motion.div>
 
       {/* ── NEW SIDEBAR (Root Level) ── */}
@@ -1976,18 +2015,12 @@ export default function Dashboard() {
 
 
       {/* ── RIGHT TOOL STRIP (desktop only — mobile uses bottom nav) ── */}
-      {!isMobile && <motion.div data-hud initial={{ opacity: 0, x: 12 }} animate={revealed ? { opacity: 1, x: 0 } : { opacity: 0, x: 12 }} transition={hudIn(0.3)} className="absolute right-2 top-1/2 -translate-y-1/2 flex flex-col items-center gap-2 z-[250] pointer-events-auto bg-black/40 backdrop-blur-sm p-1 rounded-full border border-white/5">
+      {!isMobile && <motion.div data-hud initial={{ opacity: 0, x: 12 }} animate={revealed ? { opacity: 1, x: 0 } : { opacity: 0, x: 12 }} transition={hudIn(0.3)} className="skanda-glass absolute right-3 top-1/2 -translate-y-1/2 flex flex-col items-center gap-1.5 z-[250] pointer-events-auto p-1.5 rounded-2xl">
         <div className="relative group">
-          <button onClick={() => { setShowIntel(!showIntel); setShowOi(false); setShowMarkets(false); setShowAlerts(false); }} className={`relative w-8 h-8 rounded-full flex items-center justify-center transition-all focus:outline-none focus-visible:ring-1 focus-visible:ring-white/50 border duration-200 ${showIntel ? 'bg-[var(--gold-primary)]/20 border-[var(--gold-primary)]/70 shadow-[0_0_18px_rgba(var(--gold-rgb),0.35)]' : 'bg-[var(--gold-primary)]/[0.07] border-[var(--gold-primary)]/35 hover:bg-[var(--gold-primary)]/15 hover:border-[var(--gold-primary)]/60 hover:shadow-[0_0_14px_rgba(var(--gold-rgb),0.25)]'}`} title="OSINT Recon — IP lookup, network sweep, geolocation" aria-label="OSINT Recon" aria-expanded={showIntel}>
-            <Radar className={`w-4 h-4 ${showIntel ? 'text-[var(--gold-light)]' : 'text-[var(--gold-primary)]'}`} />
-            {showIntel && (
-              <span
-                aria-hidden="true"
-                className="absolute -right-1 top-1/2 -translate-y-1/2 h-4 w-[2px] rounded-full bg-current text-[var(--gold-primary)]"
-              />
-            )}
+          <button onClick={() => { setShowVoice(false); setShowIntel(!showIntel); setShowOi(false); setShowMarkets(false); setShowAlerts(false); }} className="skanda-tool" data-active={showIntel} title="OSINT Recon — IP lookup, network sweep, geolocation" aria-label="OSINT Recon" aria-expanded={showIntel}>
+            <Radar className="w-4 h-4" />
           </button>
-          <span className="absolute right-11 top-1/2 -translate-y-1/2 px-2 py-1 text-[9px] font-mono tracking-wider text-white/80 bg-black/80 backdrop-blur-sm rounded whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity pointer-events-none">RECON</span>
+          <span className="skanda-tip right-12">RECON</span>
           <AnimatePresence>
             {showIntel && (
               <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }} className="absolute right-12 top-1/2 -translate-y-1/2 w-80">
@@ -2004,16 +2037,10 @@ export default function Dashboard() {
         </div>
 
         <div className="relative group">
-          <button onClick={() => { setShowIntel(false); setShowOi(false); setShowAlerts(false); setShowMarkets(false); setShowSpaceCam(v => !v); }} className={`relative w-8 h-8 rounded-full flex items-center justify-center transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-white/50 ${showSpaceCam ? 'bg-[#00E5FF]/20' : 'hover:bg-white/10'}`} title="Live from Space — 24/7 video downlink from the ISS" aria-label="Live from Space" aria-expanded={showSpaceCam}>
-            <Radio className={`w-4 h-4 ${showSpaceCam ? 'text-[#00E5FF]' : 'text-white/60'}`} />
-            {showSpaceCam && (
-              <span
-                aria-hidden="true"
-                className="absolute -right-1 top-1/2 -translate-y-1/2 h-4 w-[2px] rounded-full bg-current text-[#00E5FF]"
-              />
-            )}
+          <button onClick={() => { setShowVoice(false); setShowIntel(false); setShowOi(false); setShowAlerts(false); setShowMarkets(false); setShowSpaceCam(v => !v); }} className="skanda-tool" data-active={showSpaceCam} title="Live from Space — 24/7 video downlink from the ISS" aria-label="Live from Space" aria-expanded={showSpaceCam}>
+            <Radio className="w-4 h-4" />
           </button>
-          <span className="absolute right-11 top-1/2 -translate-y-1/2 px-2 py-1 text-[9px] font-mono tracking-wider text-white/80 bg-black/80 backdrop-blur-sm rounded whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity pointer-events-none">SPACE</span>
+          <span className="skanda-tip right-12">SPACE</span>
           <AnimatePresence>
             {showSpaceCam && (
               <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }} className="absolute right-12 top-1/2 -translate-y-1/2 w-80">
@@ -2024,16 +2051,10 @@ export default function Dashboard() {
         </div>
 
         <div ref={marketsAnchor} className="relative group">
-          <button onClick={() => { setShowMarkets(!showMarkets); setShowOi(false); setShowIntel(false); setShowAlerts(false); setShowSpaceCam(false); }} className={`relative w-8 h-8 rounded-full flex items-center justify-center transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-white/50 ${showMarkets ? 'bg-[var(--gold-primary)]/20' : 'hover:bg-white/10'}`} title="Markets — crypto prices, space weather, global indices" aria-label="Markets" aria-expanded={showMarkets}>
-            <BarChart3 className={`w-4 h-4 ${showMarkets ? 'text-[var(--gold-primary)]' : 'text-white/60'}`} />
-            {showMarkets && (
-              <span
-                aria-hidden="true"
-                className="absolute -right-1 top-1/2 -translate-y-1/2 h-4 w-[2px] rounded-full bg-current text-[var(--gold-primary)]"
-              />
-            )}
+          <button onClick={() => { setShowVoice(false); setShowMarkets(!showMarkets); setShowOi(false); setShowIntel(false); setShowAlerts(false); setShowSpaceCam(false); }} className="skanda-tool" data-active={showMarkets} title="Markets — crypto prices, space weather, global indices" aria-label="Markets" aria-expanded={showMarkets}>
+            <BarChart3 className="w-4 h-4" />
           </button>
-          <span className="absolute right-11 top-1/2 -translate-y-1/2 px-2 py-1 text-[9px] font-mono tracking-wider text-white/80 bg-black/80 backdrop-blur-sm rounded whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity pointer-events-none">MARKETS</span>
+          <span className="skanda-tip right-12">MARKETS</span>
           <AnimatePresence>
             {showMarkets && (
               <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }} className="absolute right-12 w-[380px]" style={{ top: marketsTop }}>
@@ -2044,16 +2065,10 @@ export default function Dashboard() {
         </div>
 
         <div className="relative group">
-          <button onClick={() => { setShowAlerts(!showAlerts); setShowOi(false); setShowIntel(false); setShowMarkets(false); setShowDrawing(false); }} className={`relative w-8 h-8 rounded-full flex items-center justify-center transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-white/50 ${showAlerts ? 'bg-[#FF3D3D]/20' : 'hover:bg-white/10'}`} title="Live Alerts — earthquakes, conflicts, breaking news" aria-label="Live Alerts" aria-expanded={showAlerts}>
-            <AlertTriangle className={`w-4 h-4 ${showAlerts ? 'text-[#FF3D3D]' : 'text-white/60'}`} />
-            {showAlerts && (
-              <span
-                aria-hidden="true"
-                className="absolute -right-1 top-1/2 -translate-y-1/2 h-4 w-[2px] rounded-full bg-current text-[#FF3D3D]"
-              />
-            )}
+          <button onClick={() => { setShowVoice(false); setShowAlerts(!showAlerts); setShowOi(false); setShowIntel(false); setShowMarkets(false); setShowDrawing(false); }} className="skanda-tool" data-active={showAlerts} data-tone="alert" title="Live Alerts — earthquakes, conflicts, breaking news" aria-label="Live Alerts" aria-expanded={showAlerts}>
+            <AlertTriangle className="w-4 h-4" />
           </button>
-          <span className="absolute right-11 top-1/2 -translate-y-1/2 px-2 py-1 text-[9px] font-mono tracking-wider text-white/80 bg-black/80 backdrop-blur-sm rounded whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity pointer-events-none">ALERTS</span>
+          <span className="skanda-tip right-12">ALERTS</span>
           <AnimatePresence>
             {showAlerts && (
               <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }} className="absolute right-12 top-1/2 -translate-y-1/2 w-80">
@@ -2064,22 +2079,16 @@ export default function Dashboard() {
         </div>
 
         <div className="relative group">
-          <button onClick={() => { setShowDrawing(!showDrawing); setShowIntel(false); setShowMarkets(false); setShowAlerts(false); setShowSpaceCam(false); }} className={`relative w-8 h-8 rounded-full flex items-center justify-center transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-white/50 ${showDrawing ? 'bg-[#00E5FF]/20' : 'hover:bg-white/10'}`} title="Draw — measure areas of interest on the map" aria-label="Draw" aria-expanded={showDrawing}>
-            <PenLine className={`w-4 h-4 ${showDrawing ? 'text-[#00E5FF]' : 'text-white/60'}`} />
-            {showDrawing && (
-              <span
-                aria-hidden="true"
-                className="absolute -right-1 top-1/2 -translate-y-1/2 h-4 w-[2px] rounded-full bg-current text-[#00E5FF]"
-              />
-            )}
+          <button onClick={() => { setShowVoice(false); setShowDrawing(!showDrawing); setShowIntel(false); setShowMarkets(false); setShowAlerts(false); setShowSpaceCam(false); }} className="skanda-tool" data-active={showDrawing} title="Draw — measure areas of interest on the map" aria-label="Draw" aria-expanded={showDrawing}>
+            <PenLine className="w-4 h-4" />
           </button>
-          <span className="absolute right-11 top-1/2 -translate-y-1/2 px-2 py-1 text-[9px] font-mono tracking-wider text-white/80 bg-black/80 backdrop-blur-sm rounded whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity pointer-events-none">DRAW</span>
+          <span className="skanda-tip right-12">DRAW</span>
         </div>
 
         {/* A named group: the OI panel opens inside this wrapper, and an unnamed group would light every hover style in the panel at once. */}
         <div ref={oiAnchor} className="relative group/oi">
           {/* OI, the strip's main tool: bigger than the rest, in the middle of it, in its own colours. */}
-          <button onClick={() => { setShowOi(!showOi); setShowIntel(false); setShowMarkets(false); setShowAlerts(false); setShowSpaceCam(false); }}
+          <button onClick={() => { setShowVoice(false); setShowOi(!showOi); setShowIntel(false); setShowMarkets(false); setShowAlerts(false); setShowSpaceCam(false); }}
             className={`relative w-11 h-11 rounded-full flex flex-col items-center justify-center gap-[3px] border transition-all duration-200 focus:outline-none focus-visible:ring-1 focus-visible:ring-white/50 ${showOi ? 'bg-[var(--gold-primary)]/20 border-[var(--gold-primary)]/70 shadow-[0_0_18px_rgba(var(--gold-rgb),0.35)]' : 'bg-[var(--gold-primary)]/[0.07] border-[var(--gold-primary)]/35 hover:bg-[var(--gold-primary)]/15 hover:border-[var(--gold-primary)]/60 hover:shadow-[0_0_14px_rgba(var(--gold-rgb),0.25)]'}`}
             title="OI — talk to it and it works the map for you, or run a forecast, on your own AI key (O)" aria-label="OI" aria-expanded={showOi}>
             <OiMark size={18} live={oi.state?.status === 'running' || assist.busy} />
@@ -2092,7 +2101,7 @@ export default function Dashboard() {
             )}
             {oi.state?.status === 'running' && <span aria-hidden="true" className="absolute top-0 right-0 w-2 h-2 rounded-full bg-[var(--gold-light)] border border-black/60 animate-pulse" />}
           </button>
-          {!showOi && <span className="absolute right-14 top-1/2 -translate-y-1/2 px-2 py-1 text-[9px] font-mono tracking-wider text-white/80 bg-black/80 backdrop-blur-sm rounded whitespace-nowrap opacity-0 group-hover/oi:opacity-100 group-focus-within/oi:opacity-100 transition-opacity pointer-events-none">OI · ASSIST &amp; FORECAST</span>}
+          {!showOi && <span className="skanda-tip right-14 group-hover/oi:opacity-100 group-focus-within/oi:opacity-100">OI · ASSIST &amp; FORECAST</span>}
           <AnimatePresence>
             {showOi && (
               <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }} className="absolute right-[60px] w-[412px]" style={{ top: oiTop }}>
@@ -2106,48 +2115,46 @@ export default function Dashboard() {
           </AnimatePresence>
         </div>
 
+
+        {/* ── SKANDA VOICE ── spoken live briefing and questions, in many languages */}
         <div className="relative group">
-          <button onClick={() => { setShowDirections(!showDirections); setRouteTarget(null); if (showDirections) { setActiveRoute(null); } setShowDesktopSearch(false); setShowIntel(false); setShowMarkets(false); setShowAlerts(false); setShowSpaceCam(false); setShowDrawing(false); }} className={`relative w-8 h-8 rounded-full flex items-center justify-center transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-white/50 ${showDirections ? 'bg-[var(--gold-primary)]/20' : 'hover:bg-white/10'}`} title="Directions — turn-by-turn routing" aria-label="Directions" aria-expanded={showDirections}>
-            <Route className={`w-4 h-4 ${showDirections ? 'text-[var(--gold-primary)]' : 'text-white/60'}`} />
-            {showDirections && (
-              <span
-                aria-hidden="true"
-                className="absolute -right-1 top-1/2 -translate-y-1/2 h-4 w-[2px] rounded-full bg-current text-[var(--gold-primary)]"
-              />
-            )}
+          <button onClick={() => { setShowVoice(v => !v); setShowOi(false); setShowIntel(false); setShowMarkets(false); setShowAlerts(false); setShowSpaceCam(false); setShowDrawing(false); setShowRemote(false); setShowArcGIS(false); }} className="skanda-tool" data-active={showVoice} title="SKANDA Voice: hear the live picture and ask questions out loud, in many languages" aria-label="SKANDA Voice" aria-expanded={showVoice}>
+            <AudioLines className="w-4 h-4" />
           </button>
-          <span className="absolute right-11 top-1/2 -translate-y-1/2 px-2 py-1 text-[9px] font-mono tracking-wider text-white/80 bg-black/80 backdrop-blur-sm rounded whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity pointer-events-none">ROUTE</span>
+          {!showVoice && <span className="skanda-tip right-12">VOICE</span>}
+          <AnimatePresence>
+            {showVoice && (
+              <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }} className="absolute right-12 top-1/2 -translate-y-1/2 w-[340px]">
+                <VoiceAssistant data={data} spaceWeather={spaceWeather} onClose={() => setShowVoice(false)} />
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
 
         <div className="relative group">
-          <button data-search-toggle onClick={() => { setShowDesktopSearch(!showDesktopSearch); setShowIntel(false); setShowMarkets(false); setShowAlerts(false); setShowSpaceCam(false); setShowDrawing(false); }} className={`relative w-8 h-8 rounded-full flex items-center justify-center transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-white/50 ${showDesktopSearch ? 'bg-[var(--gold-primary)]/20' : 'hover:bg-white/10'}`} title="Search — find locations, cities, coordinates" aria-label="Search" aria-expanded={showDesktopSearch}>
-            <Search className={`w-4 h-4 ${showDesktopSearch ? 'text-[var(--gold-primary)]' : 'text-white/60'}`} />
-            {showDesktopSearch && (
-              <span
-                aria-hidden="true"
-                className="absolute -right-1 top-1/2 -translate-y-1/2 h-4 w-[2px] rounded-full bg-current text-[var(--gold-primary)]"
-              />
-            )}
+          <button onClick={() => { setShowVoice(false); setShowDirections(!showDirections); setRouteTarget(null); if (showDirections) { setActiveRoute(null); } setShowDesktopSearch(false); setShowIntel(false); setShowMarkets(false); setShowAlerts(false); setShowSpaceCam(false); setShowDrawing(false); }} className="skanda-tool" data-active={showDirections} title="Directions — turn-by-turn routing" aria-label="Directions" aria-expanded={showDirections}>
+            <Route className="w-4 h-4" />
           </button>
-          <span className="absolute right-11 top-1/2 -translate-y-1/2 px-2 py-1 text-[9px] font-mono tracking-wider text-white/80 bg-black/80 backdrop-blur-sm rounded whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity pointer-events-none">SEARCH</span>
+          <span className="skanda-tip right-12">ROUTE</span>
+        </div>
+
+        <div className="relative group">
+          <button data-search-toggle onClick={() => { setShowVoice(false); setShowDesktopSearch(!showDesktopSearch); setShowIntel(false); setShowMarkets(false); setShowAlerts(false); setShowSpaceCam(false); setShowDrawing(false); }} className="skanda-tool" data-active={showDesktopSearch} title="Search — find locations, cities, coordinates" aria-label="Search" aria-expanded={showDesktopSearch}>
+            <Search className="w-4 h-4" />
+          </button>
+          <span className="skanda-tip right-12">SEARCH</span>
         </div>
 
         {/* Separator */}
-        <div className="w-4 h-px bg-white/10 mx-auto" />
+        <div className="w-5 h-px bg-[rgba(145,167,189,0.2)] mx-auto my-0.5" />
 
         {/* ── ARCGIS INTEL ── */}
         <div className="relative group">
-          <button onClick={() => { const open = !(showArcGIS && lidar.tab === 'layers'); setLidarTab('layers'); setShowArcGIS(open); setShowRemote(false); }} className={`relative w-8 h-8 rounded-full flex items-center justify-center transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-white/50 ${showArcGIS && lidar.tab === 'layers' ? 'bg-[var(--gold-primary)]/20' : 'hover:bg-white/10'}`} title="ArcGIS — search & import geospatial intel layers" aria-label="ArcGIS" aria-expanded={showArcGIS && lidar.tab === 'layers'}>
-            <Database className={`w-4 h-4 ${showArcGIS && lidar.tab === 'layers' ? 'text-[var(--gold-primary)]' : 'text-white/60'}`} />
-            {showArcGIS && lidar.tab === 'layers' && (
-              <span
-                aria-hidden="true"
-                className="absolute -right-1 top-1/2 -translate-y-1/2 h-4 w-[2px] rounded-full bg-current text-[var(--gold-primary)]"
-              />
-            )}
-            {arcgisLayers.length > 0 && <span className="absolute -top-0.5 -right-0.5 min-w-[14px] h-[14px] flex items-center justify-center rounded-full bg-[var(--gold-primary)] text-black text-[9px] font-mono font-bold leading-none px-0.5">{arcgisLayers.length}</span>}
+          <button onClick={() => { setShowVoice(false); const open = !(showArcGIS && lidar.tab === 'layers'); setLidarTab('layers'); setShowArcGIS(open); setShowRemote(false); }} className="skanda-tool" data-active={showArcGIS && lidar.tab === 'layers'} title="ArcGIS — search & import geospatial intel layers" aria-label="ArcGIS" aria-expanded={showArcGIS && lidar.tab === 'layers'}>
+            <Database className="w-4 h-4" />
+            {arcgisLayers.length > 0 && <span className="skanda-badge">{arcgisLayers.length}</span>}
           </button>
-          <span className="absolute right-11 top-1/2 -translate-y-1/2 px-2 py-1 text-[9px] font-mono tracking-wider text-white/80 bg-black/80 backdrop-blur-sm rounded whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity pointer-events-none">ARCGIS</span>
+          <span className="skanda-tip right-12">ARCGIS</span>
           <AnimatePresence>
             {showArcGIS && (
               <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }} className="absolute right-12 top-1/2 -translate-y-1/2 w-[340px]">
@@ -2170,33 +2177,21 @@ export default function Dashboard() {
 
         {/* ── TERRAIN ── The ArcGIS panel's terrain tools, one click away. */}
         <div className="relative group">
-          <button onClick={() => { const open = !(showArcGIS && lidar.tab === 'terrain'); setLidarTab('terrain'); setShowArcGIS(open); setShowRemote(false); }} className={`relative w-8 h-8 rounded-full flex items-center justify-center transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-white/50 ${showArcGIS && lidar.tab === 'terrain' ? 'bg-[var(--gold-primary)]/20' : 'hover:bg-white/10'}`} title="Terrain — lidar relief, profiles, field drainage, cut / fill, and cut-outs of the map in 3D" aria-label="Terrain" aria-expanded={showArcGIS && lidar.tab === 'terrain'}>
-            <Mountain className={`w-4 h-4 ${showArcGIS && lidar.tab === 'terrain' ? 'text-[var(--gold-primary)]' : 'text-white/60'}`} />
-            {showArcGIS && lidar.tab === 'terrain' && (
-              <span
-                aria-hidden="true"
-                className="absolute -right-1 top-1/2 -translate-y-1/2 h-4 w-[2px] rounded-full bg-current text-[var(--gold-primary)]"
-              />
-            )}
+          <button onClick={() => { setShowVoice(false); const open = !(showArcGIS && lidar.tab === 'terrain'); setLidarTab('terrain'); setShowArcGIS(open); setShowRemote(false); }} className="skanda-tool" data-active={showArcGIS && lidar.tab === 'terrain'} title="Terrain — lidar relief, profiles, field drainage, cut / fill, and cut-outs of the map in 3D" aria-label="Terrain" aria-expanded={showArcGIS && lidar.tab === 'terrain'}>
+            <Mountain className="w-4 h-4" />
           </button>
-          <span className="absolute right-11 top-1/2 -translate-y-1/2 px-2 py-1 text-[9px] font-mono tracking-wider text-white/80 bg-black/80 backdrop-blur-sm rounded whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity pointer-events-none">TERRAIN</span>
+          <span className="skanda-tip right-12">TERRAIN</span>
         </div>
 
         {/* Separator */}
-        <div className="w-4 h-px bg-white/10 mx-auto" />
+        <div className="w-5 h-px bg-[rgba(145,167,189,0.2)] mx-auto my-0.5" />
 
         {/* ── WORLD REMOTE ── */}
         <div className="relative group">
-          <button onClick={() => { setShowRemote(!showRemote); setShowArcGIS(false); setShowIntel(false); setShowMarkets(false); setShowAlerts(false); setShowSpaceCam(false); setShowDrawing(false); setShowDesktopSearch(false); }} className={`relative w-8 h-8 rounded-full flex items-center justify-center transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-white/50 ${showRemote ? 'bg-[var(--cyan-primary)]/20' : 'hover:bg-white/10'}`} title="World Remote — control nearby Bluetooth devices (TVs, speakers, AC)" aria-label="World Remote" aria-expanded={showRemote}>
-            <Bluetooth className={`w-4 h-4 ${showRemote ? 'text-[var(--cyan-primary)]' : 'text-white/60'}`} />
-            {showRemote && (
-              <span
-                aria-hidden="true"
-                className="absolute -right-1 top-1/2 -translate-y-1/2 h-4 w-[2px] rounded-full bg-current text-[var(--cyan-primary)]"
-              />
-            )}
+          <button onClick={() => { setShowVoice(false); setShowRemote(!showRemote); setShowArcGIS(false); setShowIntel(false); setShowMarkets(false); setShowAlerts(false); setShowSpaceCam(false); setShowDrawing(false); setShowDesktopSearch(false); }} className="skanda-tool" data-active={showRemote} title="World Remote — control nearby Bluetooth devices (TVs, speakers, AC)" aria-label="World Remote" aria-expanded={showRemote}>
+            <Bluetooth className="w-4 h-4" />
           </button>
-          <span className="absolute right-11 top-1/2 -translate-y-1/2 px-2 py-1 text-[9px] font-mono tracking-wider text-white/80 bg-black/80 backdrop-blur-sm rounded whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity pointer-events-none">REMOTE</span>
+          <span className="skanda-tip right-12">REMOTE</span>
           <AnimatePresence>
             {showRemote && (
               <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }} className="absolute right-12 top-1/2 -translate-y-1/2 w-80">
@@ -2318,6 +2313,7 @@ export default function Dashboard() {
                 { id: 'intel' as const, icon: Newspaper, label: 'INTEL' },
                 { id: 'recon' as const, icon: Radar, label: 'RECON' },
                 { id: 'oi' as const, icon: Orbit, label: 'OI' },
+                { id: 'voice' as const, icon: AudioLines, label: 'VOICE' },
                 { id: 'search' as const, icon: Search, label: 'SEARCH' },
                 // Routing was reachable only from the desktop tool rail, so a
                 // phone could not open it at all. It sits next to SEARCH
@@ -2374,7 +2370,7 @@ export default function Dashboard() {
                 <div className="px-3 pb-3">
                   <div className="flex items-center justify-between mb-2">
                     <span className="hud-text text-[10px] text-[var(--text-primary)]">
-                      {mobilePanel === 'layers' ? 'LAYERS & STATS' : mobilePanel === 'markets' ? 'MARKETS & INTEL' : mobilePanel === 'intel' ? 'INTEL FEED' : mobilePanel === 'recon' ? 'SKANDA RECON' : mobilePanel === 'remote' ? 'WORLD REMOTE' : mobilePanel === 'oi' ? 'SKANDA OI' : 'SEARCH'}
+                      {mobilePanel === 'layers' ? 'LAYERS & STATS' : mobilePanel === 'markets' ? 'MARKETS & INTEL' : mobilePanel === 'intel' ? 'INTEL FEED' : mobilePanel === 'recon' ? 'SKANDA RECON' : mobilePanel === 'remote' ? 'WORLD REMOTE' : mobilePanel === 'oi' ? 'SKANDA OI' : mobilePanel === 'voice' ? 'SKANDA VOICE' : 'SEARCH'}
                     </span>
                     <button onClick={() => setMobilePanel(null)} className="text-[var(--text-muted)] p-1"><X className="w-4 h-4" /></button>
                   </div>
@@ -2396,6 +2392,7 @@ export default function Dashboard() {
                     </>
                   )}
                   {mobilePanel === 'markets' && <MarketsPanel data={data} spaceWeather={spaceWeather} />}
+                  {mobilePanel === 'voice' && <VoiceAssistant data={data} spaceWeather={spaceWeather} embedded />}
                   {mobilePanel === 'oi' && (
                     <OiPanel oi={oi} selected={oiSelected} onSelect={setOiSelected} embedded focus={oiFocus} onFocus={toggleOiFocus}
                       onLocate={handleOiLocate} following={oiFollowing} onFollow={followOi}
@@ -2434,19 +2431,19 @@ export default function Dashboard() {
 
       {/* ── BOTTOM CURSOR INFO (desktop) ── */}
       {!isMobile && (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: revealed ? 1 : 0 }} transition={hudIn(0.6)} className="desktop-only absolute bottom-8 z-[200] pointer-events-auto" style={{ left: '72px' }}>
-          <div className="flex items-center gap-5 text-[9px] font-mono tracking-widest text-[var(--text-muted)] opacity-60">
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: revealed ? 1 : 0 }} transition={hudIn(0.6)} className="desktop-only absolute bottom-[36px] z-[200] pointer-events-auto" style={{ left: '76px' }}>
+          <div className="skanda-glass flex items-center gap-4 h-[26px] px-3 rounded-lg text-[9px] font-mono tracking-[0.16em] text-[var(--text-muted)]">
             <div className="flex gap-2 items-center" title="Cursor coordinates (hover over map)">
               <span>CURSOR</span>
-              <span ref={coordsDisplayRef} className="text-[var(--gold-primary)] font-bold tabular-nums">—</span>
+              <span ref={coordsDisplayRef} className="text-[var(--gold-light)] font-semibold tabular-nums">—</span>
             </div>
             <div className="flex gap-2 items-center" title="Reverse-geocoded location name">
               <span>LOCATION</span>
-              <span className="text-[var(--cyan-primary)] truncate max-w-[200px]">{locationLabel || 'HOVER MAP'}</span>
+              <span className="text-[#F0F6FF] truncate max-w-[220px]">{locationLabel || 'HOVER MAP'}</span>
             </div>
             <div className="flex gap-2 items-center" title="Current zoom level">
               <span>ZOOM</span>
-              <span className="text-[var(--gold-primary)] font-bold tabular-nums">{mapView.zoom.toFixed(1)}</span>
+              <span className="text-[var(--gold-light)] font-semibold tabular-nums">{mapView.zoom.toFixed(1)}</span>
             </div>
           </div>
         </motion.div>
@@ -2566,7 +2563,7 @@ export default function Dashboard() {
       <div data-hud><GlobalStatusBar revealed={revealed} /></div>
 
       {/* Shortcut hint — more visible */}
-      <div className="desktop-only absolute bottom-[26px] right-5 z-[200] pointer-events-none text-[9px] font-mono text-[var(--text-muted)] opacity-50 tracking-widest" title="Press ? to see all keyboard shortcuts">
+      <div className="desktop-only absolute bottom-[34px] right-4 z-[200] pointer-events-none text-[9px] font-mono text-[var(--text-muted)] opacity-60 tracking-widest" title="Press ? to see all keyboard shortcuts">
         Press <span className="text-[var(--gold-primary)] opacity-80">?</span> for shortcuts · <span className="text-[var(--gold-primary)] opacity-80">F</span> fullscreen · <span className="text-[var(--gold-primary)] opacity-80">R</span> reset view
       </div>
 

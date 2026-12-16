@@ -144,7 +144,7 @@ export default function GlobalStatusBar({ revealed = true }: { revealed?: boolea
       transition={{ delay: 0.5, duration: 0.6 }}
       className="hidden md:block absolute bottom-0 left-0 right-0 z-[210] pointer-events-none"
     >
-      <div className="h-[28px] overflow-hidden bg-[#0a0a0f]/95 border-t border-white/[0.06] flex items-center text-[10px] font-mono tracking-wider backdrop-blur-xl relative">
+      <div className="h-[28px] overflow-hidden bg-[rgba(6,20,38,0.86)] border-t border-[rgba(145,167,189,0.14)] flex items-center text-[10px] font-mono tracking-wider backdrop-blur-xl relative shadow-[0_-8px_24px_rgba(2,8,20,0.35)]">
         {/* Animated scan line */}
         <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-[var(--cyan-primary)]/30 to-transparent" style={{ animation: 'hud-scanline 4s linear infinite' }} />
         
@@ -152,25 +152,25 @@ export default function GlobalStatusBar({ revealed = true }: { revealed?: boolea
         <div className="flex-shrink-0 h-full flex items-center pointer-events-auto">
           {/* Documentation & API reference */}
           <Link href="/docs" prefetch title="Documentation & API Reference" aria-label="Documentation & API Reference"
-            className="h-full px-3 flex items-center gap-1.5 bg-[var(--gold-primary)]/10 text-[var(--gold-primary)]/80 hover:text-[var(--gold-primary)] hover:bg-[var(--gold-primary)]/25 border-r border-white/[0.04] transition-all duration-200"
+            className="h-full px-3 flex items-center gap-1.5 bg-[var(--gold-primary)]/10 text-[var(--gold-light)] hover:text-[#F0F6FF] hover:bg-[var(--gold-primary)]/20 border-r border-[rgba(145,167,189,0.1)] transition-all duration-200"
           >
             <DocsIcon />
             <span className="text-[9px] font-bold tracking-[0.15em] uppercase">Docs</span>
           </Link>
           {/* Data & privacy — what leaves this instance, and when */}
           <Link href="/privacy" title="Data & Privacy" aria-label="Data and Privacy"
-            className="h-full px-3 hidden sm:flex items-center text-white/40 hover:text-white hover:bg-white/[0.04] border-r border-white/[0.04] transition-all duration-200"
+            className="h-full px-3 hidden sm:flex items-center text-[#91A7BD] hover:text-[#F0F6FF] hover:bg-white/[0.04] border-r border-[rgba(145,167,189,0.1)] transition-all duration-200"
           >
             <span className="text-[9px] font-bold tracking-[0.15em] uppercase">Privacy</span>
           </Link>
           {/* The story, the developer and the research paper */}
           <Link href="/about" title="About SKANDA and its developer" aria-label="About SKANDA and its developer"
-            className="h-full px-3 hidden sm:flex items-center text-white/40 hover:text-[var(--gold-primary)] hover:bg-white/[0.04] border-r border-white/[0.04] transition-all duration-200"
+            className="h-full px-3 hidden sm:flex items-center text-[#91A7BD] hover:text-[var(--gold-light)] hover:bg-white/[0.04] border-r border-[rgba(145,167,189,0.1)] transition-all duration-200"
           >
             <span className="text-[9px] font-bold tracking-[0.15em] uppercase">About</span>
           </Link>
           <Link href="/paper" title="Research paper" aria-label="Research paper"
-            className="h-full px-3 hidden lg:flex items-center text-white/40 hover:text-[var(--gold-primary)] hover:bg-white/[0.04] border-r border-white/[0.04] transition-all duration-200"
+            className="h-full px-3 hidden lg:flex items-center text-[#91A7BD] hover:text-[var(--gold-light)] hover:bg-white/[0.04] border-r border-[rgba(145,167,189,0.1)] transition-all duration-200"
           >
             <span className="text-[9px] font-bold tracking-[0.15em] uppercase">Paper</span>
           </Link>
@@ -202,8 +202,8 @@ export default function GlobalStatusBar({ revealed = true }: { revealed?: boolea
                     onMouseLeave={() => setHoveredQuake(null)}
                   >
                     <span className="text-[#FF5722] text-[9px]">🔴</span>
-                    <span className="text-[#FF5722] font-bold">M{quake.magnitude.toFixed(1)}</span>
-                    <span className="text-white/30 truncate max-w-[140px]">{quake.place}</span>
+                    <span className="text-[#FF8A32] font-bold">M{quake.magnitude.toFixed(1)}</span>
+                    <span className="text-[#91A7BD] truncate max-w-[160px]">{quake.place}</span>
                   </span>
                 ))}
                 <span className="text-white/10 mx-2">│</span>
@@ -217,8 +217,9 @@ export default function GlobalStatusBar({ revealed = true }: { revealed?: boolea
 
           {/* Status indicator */}
           <div className="h-full px-3 flex items-center gap-1.5">
-            <div className="w-1.5 h-1.5 rounded-full bg-[#00E676] animate-pulse" />
-            <span className="text-[#00E676]/70 text-[9px] tracking-[0.2em]">ONLINE</span>
+            {/* The original status green, glow and pulse: kept as it was on purpose. */}
+            <span className="live-dot animate-pulse" />
+            <span className="text-[#00E676]/80 text-[9px] tracking-[0.2em]">ONLINE</span>
           </div>
         </div>
       </div>

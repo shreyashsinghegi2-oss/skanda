@@ -387,12 +387,7 @@ function LayerPanel({ data, activeLayers, setActiveLayers, isMobile, theme = 'co
       initial={{ x: -60, opacity: 0 }}
       animate={revealed ? { x: 0, opacity: 1 } : { x: -60, opacity: 0 }}
       transition={{ type: 'spring', damping: 30, stiffness: 200, delay: 0.25 }}
-      className="absolute top-0 left-0 h-full w-[48px] flex flex-col items-center pt-24 pb-6 z-50 pointer-events-auto"
-      style={{
-        background: 'rgba(0,0,0,0.15)',
-        backdropFilter: 'blur(24px) saturate(1.2)',
-        WebkitBackdropFilter: 'blur(24px) saturate(1.2)',
-      }}
+      className="skanda-glass absolute top-3 left-3 bottom-[40px] w-[52px] flex flex-col items-center pt-3 pb-3 rounded-2xl z-50 pointer-events-auto"
     >
       <div className="flex-1 flex flex-col items-center gap-1">
         {visibleGroups.map((group, index) => {
@@ -425,8 +420,9 @@ function LayerPanel({ data, activeLayers, setActiveLayers, isMobile, theme = 'co
                 className="relative w-10 h-10 flex items-center justify-center cursor-pointer rounded-lg transition-all duration-300 focus:outline-none focus-visible:ring-1 focus-visible:ring-white/40"
                 style={{
                   background: isPinned
-                    ? 'rgba(255,255,255,0.10)'
-                    : isHovered ? 'rgba(255,255,255,0.05)' : 'transparent',
+                    ? 'rgba(0,217,255,0.12)'
+                    : isHovered ? 'rgba(114,223,255,0.07)' : 'transparent',
+                  boxShadow: isPinned ? 'inset 0 0 0 1px rgba(0,217,255,0.45), 0 0 14px rgba(0,217,255,0.2)' : 'none',
                 }}
               >
                 <Icon
@@ -434,12 +430,13 @@ function LayerPanel({ data, activeLayers, setActiveLayers, isMobile, theme = 'co
                   style={{
                     width: 16,
                     height: 16,
-                    color: groupActive
-                      ? 'rgba(255,255,255,0.75)'
-                      : isOpen
-                        ? 'rgba(255,255,255,0.45)'
-                        : 'rgba(255,255,255,0.22)',
-                    filter: groupActive ? 'drop-shadow(0 0 4px rgba(255,255,255,0.3))' : 'none',
+                    color: isPinned
+                      ? '#00D9FF'
+                      : groupActive
+                        ? '#72DFFF'
+                        : isOpen ? '#F0F6FF' : '#91A7BD',
+                    opacity: groupActive || isOpen ? 1 : 0.75,
+                    filter: groupActive ? 'drop-shadow(0 0 5px rgba(0,217,255,0.35))' : 'none',
                   }}
                 />
 
@@ -447,12 +444,7 @@ function LayerPanel({ data, activeLayers, setActiveLayers, isMobile, theme = 'co
                     gives no reading at all until each icon is hovered in turn. */}
                 {activeCount > 0 && (
                   <span
-                    className="absolute top-1 right-1 min-w-[13px] h-[13px] px-[3px] rounded-full flex items-center justify-center text-[9px] font-mono tabular-nums leading-none"
-                    style={{
-                      background: 'rgba(0,229,255,0.9)',
-                      color: '#04040A',
-                      boxShadow: '0 0 6px rgba(0,229,255,0.5)',
-                    }}
+                    className="skanda-badge tabular-nums"
                   >
                     {activeCount}
                   </span>
@@ -470,11 +462,11 @@ function LayerPanel({ data, activeLayers, setActiveLayers, isMobile, theme = 'co
                     transition={{ duration: 0.18, ease: 'easeOut' }}
                     className={`absolute left-[52px] ${index === 0 ? 'top-0' : 'top-1/2 -translate-y-1/2'} min-w-[220px] rounded-xl p-3 z-[100] pointer-events-auto`}
                     style={{
-                      background: 'rgba(0,0,0,0.6)',
-                      backdropFilter: 'blur(40px) saturate(1.5)',
-                      WebkitBackdropFilter: 'blur(40px) saturate(1.5)',
-                      border: '1px solid rgba(255,255,255,0.06)',
-                      boxShadow: '0 8px 32px rgba(0,0,0,0.5)',
+                      background: 'rgba(10,29,53,0.9)',
+                      backdropFilter: 'blur(28px) saturate(1.3)',
+                      WebkitBackdropFilter: 'blur(28px) saturate(1.3)',
+                      border: '1px solid rgba(145,167,189,0.16)',
+                      boxShadow: '0 12px 36px rgba(2,8,20,0.55), inset 0 1px 0 rgba(240,246,255,0.05)',
                     }}
                   >
                     <div className="flex items-center gap-2 mb-2.5 pb-1.5 border-b border-white/[0.04]">
