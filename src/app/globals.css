@@ -2974,6 +2974,31 @@ body.theme-ghost .skanda-glass { background: rgba(8, 0, 26, 0.78); border-color:
 .console-status__value { color: #72DFFF; font-weight: 600; }
 .group\/oi:hover > .skanda-tip, .group\/oi:focus-within > .skanda-tip { opacity: 1; }
 
+.skanda-range { -webkit-appearance: none; appearance: none; width: 100%; height: 4px; margin: 8px 0; border-radius: 4px; background: rgba(145, 167, 189, 0.28); outline: none; cursor: pointer; }
+.skanda-range::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #00D9FF; box-shadow: 0 0 8px rgba(var(--gold-rgb), 0.6); }
+.skanda-range::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: #00D9FF; box-shadow: 0 0 8px rgba(var(--gold-rgb), 0.6); }
+.skanda-range::-moz-range-progress { height: 4px; border-radius: 4px; background: #00D9FF; }
+.skanda-range:focus-visible { box-shadow: 0 0 0 2px rgba(var(--gold-rgb), 0.4); }
+
+.skanda-voice-chip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 11px;
+  color: #C3D2E2;
+  background: rgba(6, 20, 38, 0.55);
+  border: 1px solid var(--glass-border);
+  text-align: left;
+  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.skanda-voice-chip svg { color: #72DFFF; }
+.skanda-voice-chip:hover { color: #F0F6FF; border-color: rgba(var(--gold-rgb), 0.35); background: rgba(var(--gold-rgb), 0.07); }
+.skanda-voice-chip:disabled { opacity: 0.5; }
+.skanda-voice-chip[data-active='true'] { color: #F0F6FF; border-color: rgba(var(--gold-rgb), 0.6); background: rgba(var(--gold-rgb), 0.14); box-shadow: 0 0 12px rgba(var(--gold-rgb), 0.2); }
+
 /* Short viewports (tablets in landscape, small laptops): tighter rails so the
    tool strip never runs into the zoom pad. */
 @media (max-height: 820px) {

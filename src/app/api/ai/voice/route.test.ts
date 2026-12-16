@@ -14,7 +14,7 @@ describe('/api/ai/voice', () => {
   beforeEach(() => chat.mockClear());
 
   it('answers in the asked language through the reader’s own key, without markdown', async () => {
-    const res = await POST(post({ language: 'hi-IN', summary: { flights: 6 }, question: 'kitne vimaan?' }, { 'x-oi-provider': 'mistral', 'x-oi-key': KEY }));
+    const res = await POST(post({ language: 'hi-IN', digest: { flights: { total: 6 } }, section: 'flights', question: 'kitne vimaan?' }, { 'x-oi-provider': 'mistral', 'x-oi-key': KEY }));
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body).toMatchObject({ language: 'hi-IN', provider: 'mistral' });
@@ -24,14 +24,14 @@ describe('/api/ai/voice', () => {
   });
 
   it('asks the browser to fall back when no key is sent', async () => {
-    const res = await POST(post({ language: 'en-US', summary: {} }));
+    const res = await POST(post({ language: 'en-US', digest: {} }));
     expect(res.status).toBe(400);
     expect(await res.json()).toMatchObject({ code: 'NO_KEY' });
     expect(chat).not.toHaveBeenCalled();
   });
 
   it('rejects a provider without its key and never echoes it', async () => {
-    const res = await POST(post({ language: 'en-US', summary: {} }, { 'x-oi-provider': 'mistral' }));
+    const res = await POST(post({ language: 'en-US', digest: {} }, { 'x-oi-provider': 'mistral' }));
     expect(res.status).toBe(400);
     expect(await res.json()).toMatchObject({ code: 'BAD_PROVIDER' });
   });

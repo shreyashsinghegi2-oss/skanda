@@ -1,44 +1,135 @@
 'use client';
 /**
- * SKANDA Voice: ask the console out loud, hear the live picture back.
+ * SKANDA Voice: spoken briefings of the live console, in the reader's language.
  *
- * Pick a language, press Brief me for a spoken summary of what the console is
- * tracking right now and how it could help, or press the mic and ask about it.
- * Speech in and out is the browser's own Web Speech API. Answers come from the
- * reader's own AI engine and key set in OI (sent per request, never stored on
- * the server) and, without one, from SKANDA's built-in briefing, which needs no
- * AI and speaks ten languages.
+ * Pick a language, a voice and a speed, then press Overall briefing, or one of
+ * the feature buttons (flights, ships, weather and so on), or the mic to ask a
+ * question. Each press reads the live data the console holds at that moment.
+ *
+ * Speech is spoken one sentence at a time with short pauses between sentences
+ * and longer ones between topics, so it sounds like someone talking you
+ * through the picture rather than a text being read out. The caption shows the
+ * sentence being said.
+ *
+ * Answers come from the reader's own AI engine and key set in OI (sent per
+ * request, never stored on the server), or without one from SKANDA's built-in
+ * briefings: detailed in English, Hindi and Marathi, short in eight more.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AudioLines, Mic, MicOff, Square, Volume2 } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  AudioLines, Mic, MicOff, Pause, Play, Square, Plane, Ship, Satellite, Activity, CloudLightning, Flame, Swords,
+  ShieldAlert, Sun, Database, Info, Radio,
+} from 'lucide-react';
 import { useDictation } from '@/components/oi/assist/voice';
 import { ownAiHeaders } from '@/lib/oi/client';
-import { VOICE_LANGUAGES, answerOffline, languageFor, offlineBriefing, summarizeLive } from '@/lib/voice-brief';
+import {
+  VOICE_LANGUAGES, briefing, digestLive, languageFor, sectionForQuestion, sectionTitle, splitSentences, type Section,
+} from '@/lib/voice-brief';
 
-const LANG_KEY = 'skanda.voice.lang';
+const SETTINGS_KEY = 'skanda.voice.settings';
 
-function initialLanguage(): string {
-  if (typeof window === 'undefined') return 'en-US';
+interface Settings { lang: string; rate: number; pitch: number; volume: number; voices: Record<string, string> }
+const DEFAULTS: Settings = { lang: 'en-IN', rate: 0.85, pitch: 1, volume: 1, voices: {} };
+
+function loadSettings(): Settings {
+  if (typeof window === 'undefined') return DEFAULTS;
   try {
-    const saved = localStorage.getItem(LANG_KEY);
-    if (saved && VOICE_LANGUAGES.some(l => l.code === saved)) return saved;
-  } catch { /* storage blocked */ }
-  const nav = (navigator.language || 'en-US').toLowerCase();
-  return (VOICE_LANGUAGES.find(l => l.code.toLowerCase() === nav) ?? VOICE_LANGUAGES.find(l => l.code.split('-')[0] === nav.split('-')[0]) ?? VOICE_LANGUAGES[0]).code;
+    const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null') as Partial<Settings> | null;
+    if (s && typeof s === 'object') {
+      return {
+        lang: VOICE_LANGUAGES.some(l => l.code === s.lang) ? s.lang! : DEFAULTS.lang,
+        rate: typeof s.rate === 'number' ? Math.min(1.5, Math.max(0.5, s.rate)) : DEFAULTS.rate,
+        pitch: typeof s.pitch === 'number' ? Math.min(1.5, Math.max(0.5, s.pitch)) : DEFAULTS.pitch,
+        volume: typeof s.volume === 'number' ? Math.min(1, Math.max(0.1, s.volume)) : DEFAULTS.volume,
+        voices: s.voices && typeof s.voices === 'object' ? s.voices : {},
+      };
+    }
+  } catch { /* storage blocked or corrupt */ }
+  const nav = (navigator.language || 'en-IN').toLowerCase();
+  const lang = (VOICE_LANGUAGES.find(l => l.code.toLowerCase() === nav) ?? VOICE_LANGUAGES.find(l => l.code.split('-')[0] === nav.split('-')[0]) ?? VOICE_LANGUAGES[0]).code;
+  return { ...DEFAULTS, lang };
 }
 
-/** The best installed voice for a language, if the browser has one. */
-function voiceFor(code: string): SpeechSynthesisVoice | null {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
-  const voices = window.speechSynthesis.getVoices();
+const canTalk = () => typeof window !== 'undefined' && 'speechSynthesis' in window;
+
+/** Installed voices for a language, best matches first. */
+function voicesFor(code: string): SpeechSynthesisVoice[] {
+  if (!canTalk()) return [];
   const want = code.toLowerCase();
   const base = want.split('-')[0];
-  return voices.find(v => v.lang.toLowerCase() === want)
-    ?? voices.find(v => v.lang.toLowerCase().replace('_', '-').startsWith(`${base}-`) || v.lang.toLowerCase() === base)
-    ?? null;
+  const norm = (v: SpeechSynthesisVoice) => v.lang.toLowerCase().replace('_', '-');
+  const all = window.speechSynthesis.getVoices();
+  const exact = all.filter(v => norm(v) === want);
+  const near = all.filter(v => norm(v) !== want && (norm(v).startsWith(`${base}-`) || norm(v) === base));
+  // Natural / neural / Google voices sound least robotic: put them first.
+  const score = (v: SpeechSynthesisVoice) => (/natural|neural|google|premium|enhanced/i.test(v.name) ? 0 : 1);
+  return [...exact.sort((a, b) => score(a) - score(b)), ...near.sort((a, b) => score(a) - score(b))];
 }
 
-type Status = 'idle' | 'thinking' | 'speaking';
+const PAUSE_SENTENCE = 260;
+const PAUSE_PARAGRAPH = 750;
+
+/** Speaks paragraphs of sentences one at a time, with pauses, and reports where it is. */
+function useSpeaker() {
+  const [status, setStatus] = useState<'idle' | 'speaking' | 'paused'>('idle');
+  const [current, setCurrent] = useState<{ index: number; total: number; text: string }>({ index: 0, total: 0, text: '' });
+  const run = useRef(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const utter = useRef<SpeechSynthesisUtterance | null>(null); // held so Chrome does not drop it mid-sentence
+
+  const stop = useCallback(() => {
+    run.current++;
+    if (timer.current) clearTimeout(timer.current);
+    if (canTalk()) window.speechSynthesis.cancel();
+    setStatus('idle');
+  }, []);
+
+  const speak = useCallback((paragraphs: string[][], opts: { lang: string; voice: SpeechSynthesisVoice | null; rate: number; pitch: number; volume: number }) => {
+    stop();
+    const items = paragraphs.flatMap((p, pi) => p.map((text, si) => ({ text, pause: si === p.length - 1 && pi < paragraphs.length - 1 ? PAUSE_PARAGRAPH : PAUSE_SENTENCE })));
+    if (!items.length) return;
+    const id = ++run.current;
+    if (!canTalk()) { setCurrent({ index: items.length, total: items.length, text: items.map(i => i.text).join(' ') }); return; }
+    setStatus('speaking');
+    const say = (i: number) => {
+      if (id !== run.current) return;
+      if (i >= items.length) { setStatus('idle'); return; }
+      setCurrent({ index: i + 1, total: items.length, text: items[i].text });
+      const u = new SpeechSynthesisUtterance(items[i].text);
+      u.lang = opts.lang;
+      if (opts.voice) u.voice = opts.voice;
+      u.rate = opts.rate;
+      u.pitch = opts.pitch;
+      u.volume = opts.volume;
+      const next = () => { if (id === run.current) timer.current = setTimeout(() => say(i + 1), items[i].pause); };
+      u.onend = next;
+      u.onerror = e => { if (e.error === 'interrupted' || e.error === 'canceled') return; next(); };
+      utter.current = u;
+      window.speechSynthesis.speak(u);
+    };
+    say(0);
+  }, [stop]);
+
+  const pause = useCallback(() => { if (canTalk()) { window.speechSynthesis.pause(); setStatus('paused'); } }, []);
+  const resume = useCallback(() => { if (canTalk()) { window.speechSynthesis.resume(); setStatus('speaking'); } }, []);
+
+  useEffect(() => () => stop(), [stop]);
+  return { status, current, speak, stop, pause, resume };
+}
+
+const FEATURES: { id: Exclude<Section, 'overall'>; icon: React.ComponentType<{ className?: string }> }[] = [
+  { id: 'about', icon: Info },
+  { id: 'flights', icon: Plane },
+  { id: 'ships', icon: Ship },
+  { id: 'satellites', icon: Satellite },
+  { id: 'quakes', icon: Activity },
+  { id: 'weather', icon: CloudLightning },
+  { id: 'fires', icon: Flame },
+  { id: 'conflicts', icon: Swords },
+  { id: 'cyber', icon: ShieldAlert },
+  { id: 'space', icon: Sun },
+  { id: 'data', icon: Database },
+];
 
 export default function VoiceAssistant({ data, spaceWeather, onClose, embedded = false }: {
   data: Record<string, unknown>;
@@ -47,121 +138,164 @@ export default function VoiceAssistant({ data, spaceWeather, onClose, embedded =
   /** Inside another panel (the phone drawer): no glass card of its own. */
   embedded?: boolean;
 }) {
-  const [lang, setLang] = useState(initialLanguage);
-  const [status, setStatus] = useState<Status>('idle');
+  const [settings, setSettings] = useState<Settings>(loadSettings);
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [active, setActive] = useState<Section | 'ask' | null>(null);
+  const [thinking, setThinking] = useState(false);
   const [question, setQuestion] = useState('');
-  const [answer, setAnswer] = useState('');
+  const [fullText, setFullText] = useState('');
+  const [showText, setShowText] = useState(false);
   const [note, setNote] = useState('');
-  const [voicesReady, setVoicesReady] = useState(0);
   const abort = useRef<AbortController | null>(null);
-  const language = languageFor(lang);
-  const canTalk = typeof window !== 'undefined' && 'speechSynthesis' in window;
-
-  // Voices load asynchronously in Chrome; re-check when they arrive.
-  useEffect(() => {
-    if (!canTalk) return;
-    const update = () => setVoicesReady(n => n + 1);
-    window.speechSynthesis.addEventListener?.('voiceschanged', update);
-    return () => window.speechSynthesis.removeEventListener?.('voiceschanged', update);
-  }, [canTalk]);
-  useEffect(() => () => { abort.current?.abort(); if (canTalk) window.speechSynthesis.cancel(); }, [canTalk]);
-  useEffect(() => { try { localStorage.setItem(LANG_KEY, lang); } catch { /* storage blocked */ } }, [lang]);
-
-  // Whether the chosen language has a voice on this device (for the hint under the picker).
-  const hasVoice = useMemo(() => (voicesReady >= 0 ? voiceFor(lang) !== null : false), [lang, voicesReady]);
+  const speaker = useSpeaker();
+  const { speak, stop: stopSpeaking } = speaker;
+  const language = languageFor(settings.lang);
   const hasOwnKey = 'x-oi-key' in ownAiHeaders();
 
-  const say = useCallback((text: string, code: string) => {
-    setAnswer(text);
-    if (!canTalk) { setStatus('idle'); return; }
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = code;
-    const v = voiceFor(code);
-    if (v) u.voice = v;
-    u.rate = 1;
-    u.onend = () => setStatus('idle');
-    u.onerror = () => setStatus('idle');
-    setStatus('speaking');
-    window.speechSynthesis.speak(u);
-  }, [canTalk]);
+  useEffect(() => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* storage blocked */ } }, [settings]);
 
-  const respond = useCallback(async (asked: string) => {
+  // Voices load asynchronously in Chrome; list them again when they arrive or the language changes.
+  useEffect(() => {
+    if (!canTalk()) return;
+    const update = () => setVoices(voicesFor(settings.lang));
+    update();
+    window.speechSynthesis.addEventListener?.('voiceschanged', update);
+    return () => window.speechSynthesis.removeEventListener?.('voiceschanged', update);
+  }, [settings.lang]);
+  useEffect(() => () => abort.current?.abort(), []);
+
+  const chosenVoice = voices.find(v => v.voiceURI === settings.voices[settings.lang]) ?? voices[0] ?? null;
+
+  const speakParagraphs = useCallback((paragraphs: string[][], code: string) => {
+    setFullText(paragraphs.map(p => p.join(' ')).join('\n\n'));
+    const voice = code === settings.lang ? chosenVoice : (voicesFor(code)[0] ?? null);
+    speak(paragraphs, { lang: code, voice, rate: settings.rate, pitch: settings.pitch, volume: settings.volume });
+  }, [settings, chosenVoice, speak]);
+
+  const run = useCallback(async (section: Section, asked = '') => {
     abort.current?.abort();
+    stopSpeaking();
     const ctrl = new AbortController();
     abort.current = ctrl;
+    setActive(asked ? 'ask' : section);
     setQuestion(asked);
     setNote('');
-    setStatus('thinking');
-    const summary = summarizeLive(data, spaceWeather);
+    const digest = digestLive(data, spaceWeather);
     const headers = ownAiHeaders();
     if ('x-oi-key' in headers) {
+      setThinking(true);
       try {
-        const res = await fetch('/api/ai/voice', { method: 'POST', headers, body: JSON.stringify({ language: lang, summary, question: asked }), signal: ctrl.signal });
+        const res = await fetch('/api/ai/voice', { method: 'POST', headers, body: JSON.stringify({ language: settings.lang, digest, section, question: asked }), signal: ctrl.signal });
         const body = await res.json().catch(() => ({}));
-        if (res.ok && typeof body.text === 'string') { say(body.text, lang); return; }
+        setThinking(false);
+        if (res.ok && typeof body.text === 'string') {
+          speakParagraphs(body.text.split(/\n{2,}/).map(splitSentences).filter((p: string[]) => p.length), settings.lang);
+          return;
+        }
         setNote(`AI answer unavailable (${typeof body.error === 'string' ? body.error : `HTTP ${res.status}`}). Using the built-in briefing.`);
       } catch (e) {
+        setThinking(false);
         if ((e as Error).name === 'AbortError') return;
         setNote('Could not reach the AI engine. Using the built-in briefing.');
       }
-    } else if (!language.offline) {
-      setNote(`The built-in briefing has no ${language.english} yet, so it speaks English. Set your own AI key in OI to hear ${language.english}.`);
     }
-    const speakIn = language.offline ? lang : 'en-US';
-    say(asked ? answerOffline(asked, summary, speakIn) : offlineBriefing(summary, speakIn), speakIn);
-  }, [data, spaceWeather, lang, language, say]);
+    if (language.offline === 'ai') setNote(`The built-in briefing has no ${language.english} yet, so it speaks English. Set your own AI key in OI to hear ${language.english}.`);
+    const code = language.offline === 'ai' ? 'en-IN' : settings.lang;
+    speakParagraphs(briefing(asked ? sectionForQuestion(asked) : section, digest, code), code);
+  }, [data, spaceWeather, settings.lang, language, stopSpeaking, speakParagraphs]);
 
-  const dictation = useDictation(text => { void respond(text); }, lang);
+  const dictation = useDictation(text => { void run('overall', text); }, settings.lang);
 
-  const stop = () => {
-    abort.current?.abort();
-    if (canTalk) window.speechSynthesis.cancel();
-    setStatus('idle');
-  };
+  const stopAll = () => { abort.current?.abort(); setThinking(false); stopSpeaking(); };
+  const set = (patch: Partial<Settings>) => setSettings(s => ({ ...s, ...patch }));
+  const busy = thinking || speaker.status !== 'idle';
+  const titleLang = language.offline === 'full' ? settings.lang : 'en-IN';
 
   return (
-    <div className={`${embedded ? '' : 'skanda-glass rounded-2xl p-4'} w-full text-[var(--text-primary)]`} role="region" aria-label="SKANDA Voice">
+    <div className={`${embedded ? '' : 'skanda-glass rounded-2xl p-4 max-h-[min(78vh,720px)] overflow-y-auto styled-scrollbar'} w-full text-[var(--text-primary)]`} role="region" aria-label="SKANDA Voice">
+      {/* Header */}
       <div className="flex items-center gap-2 mb-3">
-        <span className={`flex items-center justify-center w-7 h-7 rounded-lg border ${status === 'speaking' ? 'border-[var(--gold-primary)]/60 text-[var(--gold-primary)] shadow-[0_0_12px_rgba(0,217,255,0.3)]' : 'border-[var(--glass-border)] text-[var(--gold-light)]'}`}>
-          <AudioLines className={`w-4 h-4 ${status === 'speaking' ? 'animate-pulse' : ''}`} />
+        <span className={`flex items-center justify-center w-7 h-7 rounded-lg border ${speaker.status === 'speaking' ? 'border-[var(--gold-primary)]/60 text-[var(--gold-primary)] shadow-[0_0_12px_rgba(0,217,255,0.3)]' : 'border-[var(--glass-border)] text-[var(--gold-light)]'}`}>
+          <AudioLines className={`w-4 h-4 ${speaker.status === 'speaking' ? 'animate-pulse' : ''}`} />
         </span>
         <div className="flex-1 min-w-0">
           <div className="text-[11px] font-semibold tracking-[0.22em] uppercase" style={{ fontFamily: 'var(--font-brand-sub)' }}>SKANDA Voice</div>
           <div className="text-[9.5px] font-mono tracking-[0.12em] text-[var(--text-muted)] truncate">
-            {hasOwnKey ? 'ANSWERS FROM YOUR AI KEY · ANY LANGUAGE' : 'BUILT-IN BRIEFING · NO AI KEY NEEDED'}
+            {hasOwnKey ? 'ANSWERS FROM YOUR AI KEY · ANY LANGUAGE' : 'BUILT-IN BRIEFINGS · NO AI KEY NEEDED'}
           </div>
         </div>
-        {onClose && <button type="button" onClick={() => { stop(); onClose(); }} aria-label="Close SKANDA Voice" className="text-[var(--text-muted)] hover:text-[var(--text-primary)] text-xs px-1">✕</button>}
+        {onClose && <button type="button" onClick={() => { stopAll(); onClose(); }} aria-label="Close SKANDA Voice" className="text-[var(--text-muted)] hover:text-[var(--text-primary)] text-xs px-1">✕</button>}
       </div>
 
-      <label className="block text-[9px] font-mono tracking-[0.2em] text-[var(--text-muted)] mb-1" htmlFor="skanda-voice-lang">LANGUAGE</label>
-      <select id="skanda-voice-lang" value={lang} onChange={e => { stop(); setLang(e.target.value); }}
-        className="w-full h-9 px-2.5 rounded-lg bg-[rgba(6,20,38,0.7)] border border-[var(--glass-border)] text-[12px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--gold-primary)]/60">
-        {VOICE_LANGUAGES.map(l => (
-          <option key={l.code} value={l.code}>{l.label}{l.label !== l.english ? ` · ${l.english}` : ''}{l.offline ? '' : ' (AI key)'}</option>
-        ))}
-      </select>
-      {canTalk && !hasVoice && (
-        <p className="mt-1 text-[10px] text-[var(--alert-orange)]">This device has no {language.english} voice installed; the answer is shown as text and read by the default voice.</p>
+      {/* Sound settings */}
+      <div className="grid grid-cols-2 gap-2">
+        <label className="block">
+          <span className="block text-[9px] font-mono tracking-[0.2em] text-[var(--text-muted)] mb-1">LANGUAGE</span>
+          <select value={settings.lang} onChange={e => { stopAll(); set({ lang: e.target.value }); }} aria-label="Language"
+            className="w-full h-8 px-2 rounded-lg bg-[rgba(6,20,38,0.7)] border border-[var(--glass-border)] text-[11.5px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--gold-primary)]/60">
+            {VOICE_LANGUAGES.map(l => (
+              <option key={l.code} value={l.code}>{l.label}{l.offline === 'ai' ? ' (AI key)' : ''}</option>
+            ))}
+          </select>
+        </label>
+        <label className="block">
+          <span className="block text-[9px] font-mono tracking-[0.2em] text-[var(--text-muted)] mb-1">VOICE</span>
+          <select value={chosenVoice?.voiceURI ?? ''} disabled={!voices.length} aria-label="Voice"
+            onChange={e => set({ voices: { ...settings.voices, [settings.lang]: e.target.value } })}
+            className="w-full h-8 px-2 rounded-lg bg-[rgba(6,20,38,0.7)] border border-[var(--glass-border)] text-[11.5px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--gold-primary)]/60 disabled:opacity-50">
+            {voices.length ? voices.map(v => <option key={v.voiceURI} value={v.voiceURI}>{v.name.replace(/^(Microsoft|Google)\s+/, '')}</option>) : <option value="">Default voice</option>}
+          </select>
+        </label>
+      </div>
+      {canTalk() && !voices.length && (
+        <p className="mt-1 text-[10px] text-[var(--alert-orange)]">This device has no {language.english} voice installed. You will see the words, read in the default voice. On Windows add it in Settings, Time &amp; language, Speech; on Android, in Text-to-speech settings.</p>
       )}
 
-      <div className="grid grid-cols-2 gap-2 mt-3">
-        <button type="button" onClick={() => void respond('')} disabled={status === 'thinking'}
-          className="console-launch justify-center h-10 disabled:opacity-50">
-          <Volume2 className="w-4 h-4" /> Brief me
+      <div className="grid grid-cols-3 gap-3 mt-2.5">
+        {([
+          ['SPEED', 'rate', 0.5, 1.5, 0.05, `${settings.rate.toFixed(2)}×`],
+          ['PITCH', 'pitch', 0.5, 1.5, 0.05, settings.pitch.toFixed(2)],
+          ['VOLUME', 'volume', 0.1, 1, 0.05, `${Math.round(settings.volume * 100)}%`],
+        ] as const).map(([label, key, min, max, step, shown]) => (
+          <label key={key} className="block">
+            <span className="flex justify-between text-[9px] font-mono tracking-[0.16em] text-[var(--text-muted)] mb-1"><span>{label}</span><span className="text-[var(--gold-light)]">{shown}</span></span>
+            <input type="range" min={min} max={max} step={step} value={settings[key]} aria-label={label.toLowerCase()}
+              onChange={e => set({ [key]: Number(e.target.value) } as Partial<Settings>)}
+              className="skanda-range" />
+          </label>
+        ))}
+      </div>
+      <p className="mt-1 text-[9px] text-[var(--text-muted)]">Changes apply from the next briefing. 0.85× is a calm speaking pace.</p>
+
+      {/* Overall briefing + ask */}
+      <div className="grid grid-cols-[1fr_auto] gap-2 mt-3">
+        <button type="button" onClick={() => void run('overall')} disabled={thinking} aria-pressed={active === 'overall' && busy}
+          className="console-launch justify-center h-11 disabled:opacity-50">
+          <Radio className="w-4 h-4" /> {settings.lang.startsWith('hi') ? 'पूरी ब्रीफ़िंग' : settings.lang.startsWith('mr') ? 'संपूर्ण ब्रीफिंग' : 'Overall briefing'}
         </button>
         {dictation.supported ? (
-          <button type="button" onClick={() => (dictation.listening ? dictation.stop() : dictation.start())}
-            aria-pressed={dictation.listening}
-            className={`console-launch justify-center h-10 ${dictation.listening ? '!text-[#F0F6FF] !bg-[rgba(255,69,69,0.18)] !border-[rgba(255,69,69,0.6)]' : ''}`}>
-            {dictation.listening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />} {dictation.listening ? 'Listening' : 'Ask'}
+          <button type="button" onClick={() => (dictation.listening ? dictation.stop() : dictation.start())} aria-pressed={dictation.listening}
+            title="Ask a question out loud" aria-label={dictation.listening ? 'Stop listening' : 'Ask a question'}
+            className={`console-launch justify-center h-11 w-11 !px-0 ${dictation.listening ? '!text-[#F0F6FF] !bg-[rgba(255,69,69,0.18)] !border-[rgba(255,69,69,0.6)]' : ''}`}>
+            {dictation.listening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
           </button>
         ) : (
-          <button type="button" disabled title="This browser has no speech recognition (Chrome, Edge and Safari do)" className="console-launch justify-center h-10 opacity-40">
-            <MicOff className="w-4 h-4" /> No mic
+          <button type="button" disabled title="This browser has no speech recognition (Chrome, Edge and Safari do)" className="console-launch justify-center h-11 w-11 !px-0 opacity-40" aria-label="No microphone support">
+            <MicOff className="w-4 h-4" />
           </button>
         )}
+      </div>
+
+      {/* One button per analysis */}
+      <div className="grid grid-cols-2 gap-1.5 mt-2">
+        {FEATURES.map(({ id, icon: Icon }) => (
+          <button key={id} type="button" onClick={() => void run(id)} disabled={thinking}
+            data-active={active === id && busy}
+            className="skanda-voice-chip">
+            <Icon className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">{sectionTitle(id, titleLang)}</span>
+          </button>
+        ))}
       </div>
 
       {(dictation.listening || dictation.heard) && (
@@ -169,25 +303,42 @@ export default function VoiceAssistant({ data, spaceWeather, onClose, embedded =
       )}
       {dictation.error && <p className="mt-2 text-[10px] text-[var(--alert-orange)]">{dictation.error}</p>}
 
-      {(question || answer || status === 'thinking') && (
-        <div className="mt-3 rounded-xl border border-[var(--glass-border)] bg-[rgba(6,20,38,0.55)] p-3 max-h-[240px] overflow-y-auto styled-scrollbar" aria-live="polite">
+      {/* Now speaking */}
+      {(thinking || fullText) && (
+        <div className="mt-3 rounded-xl border border-[var(--glass-border)] bg-[rgba(6,20,38,0.55)] p-3" aria-live="polite">
           {question && <p className="text-[10.5px] text-[var(--text-muted)] mb-1.5"><span className="font-mono tracking-[0.14em]">YOU · </span>{question}</p>}
-          {status === 'thinking' ? (
+          {thinking ? (
             <p className="text-[11px] font-mono tracking-[0.16em] text-[var(--gold-light)] animate-pulse">READING THE LIVE DATA…</p>
           ) : (
-            <p dir={lang.startsWith('ar') ? 'rtl' : 'auto'} className="text-[12px] leading-relaxed text-[var(--text-secondary)]">{answer}</p>
+            <>
+              <div className="flex items-center justify-between mb-1.5 text-[9px] font-mono tracking-[0.16em] text-[var(--text-muted)]">
+                <span>{speaker.status === 'speaking' ? 'SPEAKING' : speaker.status === 'paused' ? 'PAUSED' : 'DONE'}{speaker.current.total ? ` · ${speaker.current.index} / ${speaker.current.total}` : ''}</span>
+                <span className="flex items-center gap-2">
+                  {speaker.status === 'speaking' && <button type="button" onClick={speaker.pause} className="hover:text-[var(--text-primary)] inline-flex items-center gap-1"><Pause className="w-3 h-3" />PAUSE</button>}
+                  {speaker.status === 'paused' && <button type="button" onClick={speaker.resume} className="hover:text-[var(--text-primary)] inline-flex items-center gap-1"><Play className="w-3 h-3" />RESUME</button>}
+                  {speaker.status !== 'idle' && <button type="button" onClick={stopAll} className="hover:text-[var(--text-primary)] inline-flex items-center gap-1"><Square className="w-3 h-3" />STOP</button>}
+                </span>
+              </div>
+              {speaker.current.total > 0 && (
+                <div className="h-[2px] rounded-full bg-[rgba(145,167,189,0.15)] mb-2 overflow-hidden">
+                  <div className="h-full bg-[var(--gold-primary)] transition-all duration-500" style={{ width: `${(speaker.current.index / speaker.current.total) * 100}%` }} />
+                </div>
+              )}
+              <p dir={settings.lang.startsWith('ar') ? 'rtl' : 'auto'} className="text-[13px] leading-relaxed text-[#F0F6FF] min-h-[3.2em]">
+                {speaker.current.text || fullText}
+              </p>
+              <button type="button" onClick={() => setShowText(v => !v)} className="mt-2 text-[9px] font-mono tracking-[0.16em] text-[var(--text-muted)] hover:text-[var(--text-primary)]">
+                {showText ? 'HIDE FULL TEXT' : 'SHOW FULL TEXT'}
+              </button>
+              {showText && <p dir="auto" className="mt-2 text-[11px] leading-relaxed text-[var(--text-secondary)] whitespace-pre-line max-h-[200px] overflow-y-auto styled-scrollbar">{fullText}</p>}
+            </>
           )}
         </div>
       )}
       {note && <p className="mt-2 text-[10px] text-[var(--text-muted)]">{note}</p>}
 
-      {status === 'speaking' && (
-        <button type="button" onClick={stop} className="mt-2 inline-flex items-center gap-1.5 text-[10px] font-mono tracking-[0.16em] text-[var(--text-muted)] hover:text-[var(--text-primary)]">
-          <Square className="w-3 h-3" /> STOP SPEAKING
-        </button>
-      )}
       <p className="mt-3 text-[9px] leading-snug text-[var(--text-muted)]/80">
-        Speech uses your browser&apos;s voice service. Figures come from the feeds on this console, some of which are delayed or approximate.
+        Speech uses your browser&apos;s voices. Figures come from the feeds on this console at the moment you press, and some are delayed or approximate.
       </p>
     </div>
   );
