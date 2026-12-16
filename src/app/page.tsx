@@ -2116,7 +2116,7 @@ export default function Dashboard() {
         </div>
 
 
-        {/* ── SKANDA VOICE ── spoken live briefing and questions, in many languages */}
+        {/* ── SKANDA VOICE ── Voice Insights: spoken live analysis and questions, in many languages */}
         <div className="relative group">
           <button onClick={() => { setShowVoice(v => !v); setShowOi(false); setShowIntel(false); setShowMarkets(false); setShowAlerts(false); setShowSpaceCam(false); setShowDrawing(false); setShowRemote(false); setShowArcGIS(false); }} className="skanda-tool" data-active={showVoice} title="SKANDA Voice: hear the live picture and ask questions out loud, in many languages" aria-label="SKANDA Voice" aria-expanded={showVoice}>
             <AudioLines className="w-4 h-4" />

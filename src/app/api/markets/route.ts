@@ -52,6 +52,9 @@ export const TICKERS: Array<{ symbol: string; name: string; group: string }> = [
   { symbol: '^STOXX50E', name: 'Euro Stoxx 50', group: 'indices' },
   { symbol: '^N225', name: 'Nikkei 225', group: 'indices' },
   { symbol: '^HSI', name: 'Hang Seng', group: 'indices' },
+  // India, for SKANDA Voice's market insights and the board.
+  { symbol: '^NSEI', name: 'Nifty 50', group: 'indices' },
+  { symbol: '^BSESN', name: 'Sensex', group: 'indices' },
 
   { symbol: 'RTX', name: 'RTX', group: 'stocks' },
   { symbol: 'LMT', name: 'LMT', group: 'stocks' },
@@ -80,6 +83,7 @@ export const TICKERS: Array<{ symbol: string; name: string; group: string }> = [
   { symbol: 'USDJPY=X', name: 'USD/JPY', group: 'fx' },
   { symbol: 'GBPUSD=X', name: 'GBP/USD', group: 'fx' },
   { symbol: 'USDCNY=X', name: 'USD/CNY', group: 'fx' },
+  { symbol: 'INR=X', name: 'USD/INR', group: 'fx' },
 ];
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
