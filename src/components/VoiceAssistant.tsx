@@ -1,10 +1,14 @@
 'use client';
 /**
- * SKANDA Voice: spoken briefings of the live console, in the reader's language.
+ * SKANDA Voice Insights: spoken analysis of the live console, in the reader's
+ * language. SKANDA is part of Arthamind (Artha Bench), and every insight opens
+ * by saying so, with SKANDA's full form.
  *
- * Pick a language, a voice and a speed, then press Overall briefing, or one of
- * the feature buttons (flights, ships, weather and so on), or the mic to ask a
- * question. Each press reads the live data the console holds at that moment.
+ * Pick a language, a voice and a speed, then press Complete overview, a topic
+ * (why SKANDA exists, how it helps, how it works, markets and geopolitics, free
+ * data sources), one of the live features (flights, ships, weather and so on),
+ * or the mic to ask a question. Each press reads the live data the console
+ * holds at that moment.
  *
  * Speech is spoken one sentence at a time with short pauses between sentences
  * and longer ones between topics, so it sounds like someone talking you
@@ -13,12 +17,12 @@
  *
  * Answers come from the reader's own AI engine and key set in OI (sent per
  * request, never stored on the server), or without one from SKANDA's built-in
- * briefings: detailed in English, Hindi and Marathi, short in eight more.
+ * scripts: full in English, Hindi and Marathi, short in eight more.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AudioLines, Mic, MicOff, Pause, Play, Square, Plane, Ship, Satellite, Activity, CloudLightning, Flame, Swords,
-  ShieldAlert, Sun, Database, Info, Radio,
+  ShieldAlert, Sun, Database, Info, Radio, Users, Cpu, TrendingUp,
 } from 'lucide-react';
 import { useDictation } from '@/components/oi/assist/voice';
 import { ownAiHeaders } from '@/lib/oi/client';
@@ -117,18 +121,19 @@ function useSpeaker() {
   return { status, current, speak, stop, pause, resume };
 }
 
-const FEATURES: { id: Exclude<Section, 'overall'>; icon: React.ComponentType<{ className?: string }> }[] = [
-  { id: 'about', icon: Info },
-  { id: 'flights', icon: Plane },
-  { id: 'ships', icon: Ship },
-  { id: 'satellites', icon: Satellite },
-  { id: 'quakes', icon: Activity },
-  { id: 'weather', icon: CloudLightning },
-  { id: 'fires', icon: Flame },
-  { id: 'conflicts', icon: Swords },
-  { id: 'cyber', icon: ShieldAlert },
-  { id: 'space', icon: Sun },
-  { id: 'data', icon: Database },
+type Topic = Exclude<Section, 'overall'>;
+type Icon = React.ComponentType<{ className?: string }>;
+/** Buttons, in groups: the platform story, then the market link, then each live feature. */
+const GROUPS: { label: string; items: { id: Topic; icon: Icon }[] }[] = [
+  { label: 'ABOUT SKANDA', items: [
+    { id: 'about', icon: Info }, { id: 'help', icon: Users }, { id: 'tech', icon: Cpu }, { id: 'data', icon: Database },
+  ] },
+  { label: 'MARKETS · RESEARCH, NOT ADVICE', items: [{ id: 'markets', icon: TrendingUp }] },
+  { label: 'LIVE FEATURES', items: [
+    { id: 'flights', icon: Plane }, { id: 'ships', icon: Ship }, { id: 'satellites', icon: Satellite }, { id: 'quakes', icon: Activity },
+    { id: 'weather', icon: CloudLightning }, { id: 'fires', icon: Flame }, { id: 'conflicts', icon: Swords }, { id: 'cyber', icon: ShieldAlert },
+    { id: 'space', icon: Sun },
+  ] },
 ];
 
 export default function VoiceAssistant({ data, spaceWeather, onClose, embedded = false }: {
@@ -192,14 +197,14 @@ export default function VoiceAssistant({ data, spaceWeather, onClose, embedded =
           speakParagraphs(body.text.split(/\n{2,}/).map(splitSentences).filter((p: string[]) => p.length), settings.lang);
           return;
         }
-        setNote(`AI answer unavailable (${typeof body.error === 'string' ? body.error : `HTTP ${res.status}`}). Using the built-in briefing.`);
+        setNote(`AI answer unavailable (${typeof body.error === 'string' ? body.error : `HTTP ${res.status}`}). Using the built-in insight.`);
       } catch (e) {
         setThinking(false);
         if ((e as Error).name === 'AbortError') return;
-        setNote('Could not reach the AI engine. Using the built-in briefing.');
+        setNote('Could not reach the AI engine. Using the built-in insight.');
       }
     }
-    if (language.offline === 'ai') setNote(`The built-in briefing has no ${language.english} yet, so it speaks English. Set your own AI key in OI to hear ${language.english}.`);
+    if (language.offline === 'ai') setNote(`The built-in insights have no ${language.english} yet, so it speaks English. Set your own AI key in OI to hear ${language.english}.`);
     const code = language.offline === 'ai' ? 'en-IN' : settings.lang;
     speakParagraphs(briefing(asked ? sectionForQuestion(asked) : section, digest, code), code);
   }, [data, spaceWeather, settings.lang, language, stopSpeaking, speakParagraphs]);
@@ -212,20 +217,23 @@ export default function VoiceAssistant({ data, spaceWeather, onClose, embedded =
   const titleLang = language.offline === 'full' ? settings.lang : 'en-IN';
 
   return (
-    <div className={`${embedded ? '' : 'skanda-glass rounded-2xl p-4 max-h-[min(78vh,720px)] overflow-y-auto styled-scrollbar'} w-full text-[var(--text-primary)]`} role="region" aria-label="SKANDA Voice">
+    <div className={`${embedded ? '' : 'skanda-glass rounded-2xl p-4 max-h-[min(78vh,720px)] overflow-y-auto styled-scrollbar'} w-full text-[var(--text-primary)]`} role="region" aria-label="SKANDA Voice Insights">
       {/* Header */}
       <div className="flex items-center gap-2 mb-3">
         <span className={`flex items-center justify-center w-7 h-7 rounded-lg border ${speaker.status === 'speaking' ? 'border-[var(--gold-primary)]/60 text-[var(--gold-primary)] shadow-[0_0_12px_rgba(0,217,255,0.3)]' : 'border-[var(--glass-border)] text-[var(--gold-light)]'}`}>
           <AudioLines className={`w-4 h-4 ${speaker.status === 'speaking' ? 'animate-pulse' : ''}`} />
         </span>
         <div className="flex-1 min-w-0">
-          <div className="text-[11px] font-semibold tracking-[0.22em] uppercase" style={{ fontFamily: 'var(--font-brand-sub)' }}>SKANDA Voice</div>
+          <div className="text-[11px] font-semibold tracking-[0.22em] uppercase" style={{ fontFamily: 'var(--font-brand-sub)' }}>SKANDA Voice Insights</div>
           <div className="text-[9.5px] font-mono tracking-[0.12em] text-[var(--text-muted)] truncate">
-            {hasOwnKey ? 'ANSWERS FROM YOUR AI KEY · ANY LANGUAGE' : 'BUILT-IN BRIEFINGS · NO AI KEY NEEDED'}
+            PART OF ARTHAMIND · {hasOwnKey ? 'YOUR AI KEY · ANY LANGUAGE' : 'BUILT-IN · NO AI KEY NEEDED'}
           </div>
         </div>
-        {onClose && <button type="button" onClick={() => { stopAll(); onClose(); }} aria-label="Close SKANDA Voice" className="text-[var(--text-muted)] hover:text-[var(--text-primary)] text-xs px-1">✕</button>}
+        {onClose && <button type="button" onClick={() => { stopAll(); onClose(); }} aria-label="Close SKANDA Voice Insights" className="text-[var(--text-muted)] hover:text-[var(--text-primary)] text-xs px-1">✕</button>}
       </div>
+      <p className="-mt-1.5 mb-3 text-[9.5px] leading-snug text-[var(--text-muted)]">
+        <span className="text-[var(--gold-light)]">S</span>patio-temporal <span className="text-[var(--gold-light)]">K</span>nowledge <span className="text-[var(--gold-light)]">A</span>ggregation <span className="text-[var(--gold-light)]">N</span>etwork for <span className="text-[var(--gold-light)]">D</span>etection and <span className="text-[var(--gold-light)]">A</span>nalysis. The live world view of Arthamind, Artha Bench&apos;s AI-powered financial intelligence platform.
+      </p>
 
       {/* Sound settings */}
       <div className="grid grid-cols-2 gap-2">
@@ -265,13 +273,13 @@ export default function VoiceAssistant({ data, spaceWeather, onClose, embedded =
           </label>
         ))}
       </div>
-      <p className="mt-1 text-[9px] text-[var(--text-muted)]">Changes apply from the next briefing. 0.85× is a calm speaking pace.</p>
+      <p className="mt-1 text-[9px] text-[var(--text-muted)]">Changes apply from the next insight. 0.85× is a calm speaking pace.</p>
 
-      {/* Overall briefing + ask */}
+      {/* Complete overview + ask */}
       <div className="grid grid-cols-[1fr_auto] gap-2 mt-3">
         <button type="button" onClick={() => void run('overall')} disabled={thinking} aria-pressed={active === 'overall' && busy}
           className="console-launch justify-center h-11 disabled:opacity-50">
-          <Radio className="w-4 h-4" /> {settings.lang.startsWith('hi') ? 'पूरी ब्रीफ़िंग' : settings.lang.startsWith('mr') ? 'संपूर्ण ब्रीफिंग' : 'Overall briefing'}
+          <Radio className="w-4 h-4" /> {sectionTitle('overall', titleLang)}
         </button>
         {dictation.supported ? (
           <button type="button" onClick={() => (dictation.listening ? dictation.stop() : dictation.start())} aria-pressed={dictation.listening}
@@ -286,17 +294,22 @@ export default function VoiceAssistant({ data, spaceWeather, onClose, embedded =
         )}
       </div>
 
-      {/* One button per analysis */}
-      <div className="grid grid-cols-2 gap-1.5 mt-2">
-        {FEATURES.map(({ id, icon: Icon }) => (
-          <button key={id} type="button" onClick={() => void run(id)} disabled={thinking}
-            data-active={active === id && busy}
-            className="skanda-voice-chip">
-            <Icon className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">{sectionTitle(id, titleLang)}</span>
-          </button>
-        ))}
-      </div>
+      {/* One button per topic, in groups */}
+      {GROUPS.map(group => (
+        <div key={group.label} className="mt-2.5">
+          <div className="text-[8.5px] font-mono tracking-[0.2em] text-[var(--text-muted)] mb-1">{group.label}</div>
+          <div className="grid grid-cols-2 gap-1.5">
+            {group.items.map(({ id, icon: Icon }) => (
+              <button key={id} type="button" onClick={() => void run(id)} disabled={thinking}
+                data-active={active === id && busy}
+                className={`skanda-voice-chip ${group.items.length === 1 ? 'col-span-2' : ''}`}>
+                <Icon className="w-3.5 h-3.5 shrink-0" />
+                <span className="leading-tight">{sectionTitle(id, titleLang)}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
 
       {(dictation.listening || dictation.heard) && (
         <p className="mt-3 text-[11px] text-[var(--gold-light)] italic">“{dictation.heard || '…'}”</p>
@@ -338,7 +351,7 @@ export default function VoiceAssistant({ data, spaceWeather, onClose, embedded =
       {note && <p className="mt-2 text-[10px] text-[var(--text-muted)]">{note}</p>}
 
       <p className="mt-3 text-[9px] leading-snug text-[var(--text-muted)]/80">
-        Speech uses your browser&apos;s voices. Figures come from the feeds on this console at the moment you press, and some are delayed or approximate.
+        Speech uses your browser&apos;s voices. Figures come from the free feeds on this console at the moment you press, and some are delayed or approximate. Market insights are research and analysis, not investment advice.
       </p>
     </div>
   );
