@@ -45,9 +45,9 @@ export default function MapControls({ mapRef, onInteract }: MapControlsProps) {
   return (
     <motion.div initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }}
       transition={{ duration: 0.3, delay: 0.4 }}
-      className="absolute right-2 bottom-[112px] md:bottom-12 z-[240] pointer-events-auto" data-map-controls>
+      className="absolute right-3 bottom-[112px] md:bottom-[52px] z-[240] pointer-events-auto" data-map-controls>
       <div role="group" aria-label="Map camera controls"
-        className="flex items-center gap-[3px] p-[3px] rounded-xl border border-[var(--border-secondary)] bg-black/60 backdrop-blur-md shadow-lg transition-opacity opacity-85 hover:opacity-100 focus-within:opacity-100">
+        className="skanda-glass flex items-center gap-[3px] p-1 rounded-xl transition-opacity opacity-90 hover:opacity-100 focus-within:opacity-100">
         <div className="flex flex-col gap-[3px]">
           <Btn label="Zoom in" move={{ kind: 'zoom', dir: 1 }} icon={Plus} disabled={limits.max} press={press} release={release} step={step} />
           <Btn label="Zoom out" move={{ kind: 'zoom', dir: -1 }} icon={Minus} disabled={limits.min} press={press} release={release} step={step} />
@@ -73,7 +73,7 @@ function Btn({ cell = '', label, icon: Icon, move, disabled = false, press, rele
 }) {
   return (
     <button type="button" title={`${label} — hold to keep going`} aria-label={label} disabled={disabled}
-      className={`${cell} w-10 h-10 md:w-8 md:h-8 rounded-md flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-accent)] active:text-[var(--gold-light)] focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--gold-primary)] disabled:opacity-25 touch-none select-none`}
+      className={`${cell} w-10 h-10 md:w-8 md:h-8 rounded-md flex items-center justify-center text-[var(--text-secondary)] hover:text-[#F0F6FF] hover:bg-[rgba(114,223,255,0.08)] active:text-[var(--gold-primary)] active:bg-[rgba(0,217,255,0.14)] active:shadow-[0_0_12px_rgba(0,217,255,0.25)] transition-colors focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--gold-primary)] disabled:opacity-25 touch-none select-none`}
       onPointerDown={e => {
         if (e.button !== 0) return;
         e.preventDefault();

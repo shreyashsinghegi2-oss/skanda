@@ -10,15 +10,20 @@
 
 :root {
   /* "gold" is the historical name of the primary accent: SKANDA's Electric Cyan. */
-  --gold-rgb: 0, 212, 255;
-  --cyan-rgb: 192, 198, 212;
-  /* ── Core Palette ── */
-  --bg-void: #070C16;
-  --bg-primary: #0B1220;
-  --bg-secondary: #111A2C;
-  --bg-tertiary: #1A2436;
-  --bg-panel: rgba(11, 18, 32, 0.88);
-  --bg-panel-solid: #111A2C;
+  --gold-rgb: 0, 217, 255;
+  --cyan-rgb: 192, 206, 224;
+  /* ── Core Palette: Midnight Deep Navy ──
+     void = the sky behind the globe, primary/secondary = raised surfaces,
+     panel = translucent glass over the map. */
+  --bg-void: #061426;
+  --bg-primary: #0A1D35;
+  --bg-secondary: #0D223B;
+  --bg-tertiary: #12304F;
+  --bg-panel: rgba(10, 29, 53, 0.72);
+  --bg-panel-solid: #0D223B;
+  --glass-border: rgba(145, 167, 189, 0.16);
+  --glass-border-strong: rgba(114, 223, 255, 0.32);
+  --glass-shadow: 0 10px 34px rgba(2, 8, 20, 0.55), inset 0 1px 0 rgba(240, 246, 255, 0.05);
 
   /* ── Brand ── */
   --brand-navy: #0B1220;
@@ -28,20 +33,23 @@
   --brand-teal: #2D6A73;
 
   /* ── Primary accent: Electric Cyan ── */
-  --gold-primary: #00D4FF;
-  --gold-light: #7FE9FF;
+  --gold-primary: #00D9FF;
+  --gold-light: #72DFFF;
   --gold-dim: #0A7A99;
   --gold-glow: rgba(var(--gold-rgb), 0.3);
 
   /* ── Second accent: Titanium Silver ── */
-  --cyan-primary: #C0C6D4;
+  --cyan-primary: #C0CEE0;
   --cyan-dim: #2D6A73;
   --cyan-glow: rgba(var(--cyan-rgb), 0.15);
 
   /* ── Alert Colors ── */
-  --alert-red: #FF3D3D;
-  --alert-orange: #FF9500;
+  --alert-red: #FF4545;
+  --alert-orange: #FF8A32;
+  /* LIVE / ONLINE green. The console's original status green: kept on purpose,
+     it is the one colour the redesign must not touch. */
   --alert-green: #00E676;
+  --live-green: #00E676;
   --alert-blue: #448AFF;
 
   /* ── Accent Colors (layer-specific) ── */
@@ -69,18 +77,18 @@
   --map-net-intel: #000000;
 
   /* ── Borders ── */
-  --border-primary: rgba(var(--gold-rgb), 0.15);
-  --border-secondary: rgba(var(--gold-rgb), 0.08);
-  --border-active: rgba(var(--gold-rgb), 0.4);
+  --border-primary: rgba(145, 167, 189, 0.18);
+  --border-secondary: rgba(145, 167, 189, 0.10);
+  --border-active: rgba(var(--gold-rgb), 0.45);
   --border-cyan: rgba(var(--cyan-rgb), 0.2);
 
   /* ── Text ── */
-  --text-primary: #E6E9F0;
-  --text-secondary: #C0C6D4;
-  --text-muted: #6B7385;
-  --text-heading: #F2F5FA;
-  --text-gold: #00D4FF;
-  --text-cyan: #C0C6D4;
+  --text-primary: #F0F6FF;
+  --text-secondary: #C3D2E2;
+  --text-muted: #91A7BD;
+  --text-heading: #F0F6FF;
+  --text-gold: #00D9FF;
+  --text-cyan: #C0CEE0;
 
   /* ── Scrollbar ── */
   --scrollbar-thumb: rgba(var(--gold-rgb), 0.2);
@@ -2541,11 +2549,11 @@ html[data-oi-theater] [data-map-controls] {
 :root {
   --oi-alt: #E6D3A3;
   --oi-alt-rgb: 230, 211, 163;
-  --oi-surface: rgba(9, 9, 9, 0.9);
-  --oi-solid: #0B0B0B;
-  --oi-raised: #141414;
-  --oi-label: #8C877C;
-  --tool-surface: rgba(10, 10, 10, 0.96);
+  --oi-surface: rgba(10, 29, 53, 0.86);
+  --oi-solid: #0A1D35;
+  --oi-raised: #0F2640;
+  --oi-label: #91A7BD;
+  --tool-surface: rgba(10, 29, 53, 0.95);
 }
 body.theme-ghost {
   --oi-alt: var(--cyan-primary);
@@ -2719,4 +2727,257 @@ path.oi-graph-in { animation: oi-edge-in 0.9s ease-out both; }
 @keyframes ri-sweep { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(-1); } }
 @media (prefers-reduced-motion: reduce) {
   .skanda-ri * { animation: none !important; }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   CONSOLE 2026: MIDNIGHT NAVY + ELECTRIC CYAN
+   The live console's space, globe atmosphere and glass surfaces.
+   Cyan marks what is selected or important; cool grey is at rest;
+   green (--live-green) is reserved for LIVE and ONLINE.
+   ═══════════════════════════════════════════════════════════════ */
+
+/* In the components layer, so Tailwind utilities such as `hidden` or
+   `md:inline-flex` on the same element still win. */
+@layer components {
+/* ── Backdrop: sits under the transparent map canvas ── */
+.console-backdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 46%, #0B2442 0%, rgba(10, 29, 53, 0.55) 45%, transparent 75%),
+    radial-gradient(ellipse 45% 35% at 12% 8%, rgba(0, 217, 255, 0.045), transparent 70%),
+    radial-gradient(ellipse 40% 35% at 92% 85%, rgba(30, 90, 170, 0.08), transparent 70%),
+    linear-gradient(180deg, #051121 0%, #061426 45%, #071830 100%);
+}
+.console-backdrop > * { position: absolute; inset: 0; }
+.console-backdrop__texture {
+  background: url('/brand/world-texture.svg') center / cover no-repeat;
+  opacity: 0.05;
+  -webkit-mask-image: radial-gradient(ellipse 85% 80% at 50% 50%, transparent 22%, #000 70%);
+          mask-image: radial-gradient(ellipse 85% 80% at 50% 50%, transparent 22%, #000 70%);
+}
+.console-backdrop__stars { width: 100%; height: 100%; opacity: 0.9; }
+.console-backdrop__glow {
+  /* Soft blue light where the globe rests, so it lifts off the page. */
+  background: radial-gradient(circle at 50% 48%, rgba(0, 150, 255, 0.10) 0%, rgba(0, 120, 220, 0.05) 28%, transparent 52%);
+}
+.console-backdrop__horizon {
+  background:
+    radial-gradient(ellipse 75% 18% at 50% 104%, rgba(0, 190, 255, 0.16), rgba(0, 120, 220, 0.05) 55%, transparent 75%),
+    linear-gradient(0deg, rgba(0, 120, 220, 0.06), transparent 22%);
+}
+.console-backdrop__vignette {
+  background: radial-gradient(ellipse 110% 95% at 50% 50%, transparent 60%, rgba(2, 8, 18, 0.55) 100%);
+}
+
+/* ── Globe atmosphere (positioned by GlobeHalo from the live camera) ── */
+.globe-halo {
+  position: absolute;
+  left: calc(var(--globe-x, 0px) - var(--globe-r, 0px));
+  top: calc(var(--globe-y, 0px) - var(--globe-r, 0px));
+  width: calc(var(--globe-r, 0px) * 2);
+  height: calc(var(--globe-r, 0px) * 2);
+  border-radius: 50%;
+  pointer-events: none;
+  transition: opacity 0.4s ease;
+  will-change: left, top, width, height;
+}
+.globe-halo--back {
+  box-shadow:
+    0 0 14px 3px rgba(0, 217, 255, 0.40),
+    0 0 46px 10px rgba(0, 190, 255, 0.20),
+    0 0 130px 40px rgba(0, 110, 230, 0.14);
+}
+.globe-halo--front {
+  border: 1px solid rgba(114, 223, 255, 0.55);
+  box-shadow:
+    inset 0 0 18px 2px rgba(0, 217, 255, 0.28),
+    inset 0 0 70px 6px rgba(0, 160, 255, 0.10),
+    0 0 6px rgba(0, 217, 255, 0.55);
+}
+
+/* ── Glass surfaces ── */
+.skanda-glass {
+  background: var(--bg-panel);
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+          backdrop-filter: blur(18px) saturate(1.25);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}
+body.theme-ghost .skanda-glass { background: rgba(8, 0, 26, 0.78); border-color: rgba(179, 136, 255, 0.16); }
+
+/* Tool buttons on the rails: cool grey at rest, cyan when selected. */
+.skanda-tool {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  color: #91A7BD;
+  border: 1px solid transparent;
+  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.skanda-tool:hover { color: #F0F6FF; background: rgba(114, 223, 255, 0.07); border-color: rgba(145, 167, 189, 0.16); }
+.skanda-tool:focus-visible { outline: 1.5px solid rgba(var(--gold-rgb), 0.7); outline-offset: 1px; }
+.skanda-tool[data-active='true'] {
+  color: var(--gold-primary);
+  background: rgba(var(--gold-rgb), 0.12);
+  border-color: rgba(var(--gold-rgb), 0.45);
+  box-shadow: 0 0 14px rgba(var(--gold-rgb), 0.22), inset 0 0 8px rgba(var(--gold-rgb), 0.08);
+}
+.skanda-tool[data-active='true']::before {
+  /* The selected tool's edge marker. */
+  content: '';
+  position: absolute;
+  right: -6px;
+  top: 50%;
+  width: 2px;
+  height: 14px;
+  transform: translateY(-50%);
+  border-radius: 2px;
+  background: var(--gold-primary);
+  box-shadow: 0 0 8px var(--gold-primary);
+}
+.skanda-tool--left[data-active='true']::before { right: auto; left: -6px; }
+.skanda-tool[data-tone='alert'][data-active='true'] { color: var(--alert-red); background: rgba(255, 69, 69, 0.12); border-color: rgba(255, 69, 69, 0.45); box-shadow: 0 0 14px rgba(255, 69, 69, 0.2); }
+.skanda-tool[data-tone='alert'][data-active='true']::before { background: var(--alert-red); box-shadow: 0 0 8px var(--alert-red); }
+
+.skanda-tip {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-family: var(--font-hud);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  white-space: nowrap;
+  color: #F0F6FF;
+  background: rgba(10, 29, 53, 0.94);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 6px 18px rgba(2, 8, 20, 0.5);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+.group:hover > .skanda-tip, .group:focus-within > .skanda-tip { opacity: 1; }
+
+/* Notification badge on a rail icon. */
+.skanda-badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-hud);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  color: #04121F;
+  background: var(--gold-primary);
+  box-shadow: 0 0 0 2px #0A1D35, 0 0 8px rgba(var(--gold-rgb), 0.55);
+}
+
+/* ── LIVE / ONLINE dot: the original green, with its glow and pulse ── */
+.live-dot {
+  position: relative;
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--live-green);
+  box-shadow: 0 0 6px var(--live-green), 0 0 12px rgba(0, 230, 118, 0.45);
+  flex-shrink: 0;
+}
+.live-dot::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 230, 118, 0.6);
+  animation: live-dot-ring 2s ease-out infinite;
+}
+.live-dot--down { background: var(--alert-red); box-shadow: 0 0 6px var(--alert-red); }
+.live-dot--down::after { display: none; }
+@keyframes live-dot-ring {
+  0% { transform: scale(0.6); opacity: 0.9; }
+  100% { transform: scale(2.1); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .live-dot::after { animation: none; opacity: 0; } }
+
+/* ── Top navigation ── */
+.console-nav-link {
+  position: relative;
+  font-family: var(--font-brand-sub);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #91A7BD;
+  padding: 6px 2px;
+  transition: color 0.2s ease;
+}
+.console-nav-link::after {
+  content: '';
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 1px;
+  background: var(--gold-primary);
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 0.25s ease;
+}
+.console-nav-link:hover { color: #F0F6FF; }
+.console-nav-link:hover::after { transform: scaleX(1); }
+.console-launch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 9px;
+  font-family: var(--font-brand-sub);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--gold-light);
+  border: 1px solid rgba(var(--gold-rgb), 0.5);
+  background: rgba(var(--gold-rgb), 0.06);
+  transition: background-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
+}
+.console-launch:hover { color: #F0F6FF; background: rgba(var(--gold-rgb), 0.14); box-shadow: 0 0 18px rgba(var(--gold-rgb), 0.25); }
+
+/* ── Status readout ── */
+.console-status {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-family: var(--font-hud);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: #91A7BD;
+}
+.console-status__sep { width: 1px; height: 12px; background: rgba(145, 167, 189, 0.2); }
+.console-status__value { color: #72DFFF; font-weight: 600; }
+.group\/oi:hover > .skanda-tip, .group\/oi:focus-within > .skanda-tip { opacity: 1; }
+
+/* Short viewports (tablets in landscape, small laptops): tighter rails so the
+   tool strip never runs into the zoom pad. */
+@media (max-height: 820px) {
+  .skanda-tool { width: 32px; height: 32px; border-radius: 9px; }
+}
+
 }

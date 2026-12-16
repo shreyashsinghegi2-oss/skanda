@@ -115,7 +115,9 @@ export function addIconOverlays(map: maplibregl.Map): void {
       id: o.id, type: 'symbol', source: o.source, minzoom: o.minzoom,
       layout: {
         'icon-image': o.image,
-        'icon-size': ['interpolate', ['linear'], ['zoom'], o.minzoom, 0.5, 8, 0.7, 12, 0.85],
+        // Stops must rise strictly: an overlay that starts at zoom 8 or later
+        // (CCTV) used to repeat a stop and the layer was refused.
+        'icon-size': ['interpolate', ['linear'], ['zoom'], o.minzoom, 0.5, Math.max(8, o.minzoom + 1), 0.7, Math.max(12, o.minzoom + 2), 0.85],
         'icon-allow-overlap': !o.dense,
         'icon-ignore-placement': !o.dense,
       },
