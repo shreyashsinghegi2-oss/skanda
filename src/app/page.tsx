@@ -7,7 +7,7 @@ import Link from 'next/link';
 import ConsoleBackdrop from '@/components/ConsoleBackdrop';
 import VoiceAssistant from '@/components/VoiceAssistant';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Layers, BarChart3, Newspaper, Search, X, Globe, MapPinned, Route, Radar, Satellite, Moon, ExternalLink, AlertTriangle, Activity, Database, Wifi, Play, Network, Crosshair, Bluetooth, Pentagon, Radio , PenLine, Orbit, Mountain, AudioLines } from 'lucide-react';
+import { Layers, BarChart3, Newspaper, Search, X, Globe, MapPinned, Route, Radar, Satellite, Moon, ExternalLink, AlertTriangle, Activity, Database, Wifi, Play, Network, Crosshair, Bluetooth, Pentagon, Radio , PenLine, Orbit, Mountain, AudioLines, Landmark } from 'lucide-react';
 import { type TerrainStatus } from '@/lib/map-terrain';
 import { loadCameraCatalog, mergeCameraCatalog } from '@/lib/camera-catalog';
 import IntelFeed from '@/components/IntelFeed';
@@ -67,6 +67,8 @@ import { useLidar, lidarStore, completeDraw as lidarCompleteDraw, cancelDraw as 
 import { boxAround, boxProblem, cutoutPath, describeBox, openCutoutTab, type LngLatBox } from '@/lib/cutout';
 import { describeFlight, lidarFlightAt } from '@/lib/lidar/usgs';
 import type { TerrainBridge } from '@/lib/oi/assist/tools';
+import GlobeLoader from '@/components/GlobeLoader';
+import { ARTHAMIND_URL } from '@/lib/arthamind';
 function useIsMobile() {
   const [isMobile, setIsMobile] = useState(false);
   useEffect(() => {
@@ -1557,7 +1559,7 @@ export default function Dashboard() {
             exit={{ opacity: 0, scale: 1.04 }}
             transition={{ duration: 0.7, ease: [0.4, 0, 0.2, 1] }}
             className="absolute inset-0 z-[999] flex flex-col items-center justify-center overflow-hidden"
-            style={{ background: 'radial-gradient(ellipse at center, #0a0a14 0%, var(--bg-void) 70%)' }}
+            style={{ background: 'radial-gradient(ellipse at center, #13243A 0%, #0B1220 70%)' }}
           >
             {/* ── Scanline CRT overlay ── */}
             <div className="absolute inset-0 pointer-events-none z-[1]" style={{
@@ -1577,65 +1579,15 @@ export default function Dashboard() {
 
 
 
-            {/* ── SKANDA emblem inside the orbit rings ── */}
-            <div className="relative w-40 h-40 mb-8 flex items-center justify-center z-[2]">
-              {/* Outer ring — slow clockwise */}
-              <motion.div
-                initial={{ opacity: 0, scale: 0.6, rotate: 0 }}
-                animate={{ opacity: 1, scale: 1, rotate: 360 }}
-                transition={{ opacity: { duration: 0.6 }, scale: { duration: 0.8, ease: 'easeOut' }, rotate: { duration: 20, repeat: Infinity, ease: 'linear' } }}
-                className="absolute inset-0 rounded-full"
-                style={{ border: '1px solid rgba(0,212,255,0.2)' }}
-              >
-                <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-2 h-2 rounded-full" style={{ background: 'var(--gold-primary)', boxShadow: '0 0 12px var(--gold-primary), 0 0 24px rgba(0,212,255,0.3)' }} />
-                <div className="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2 w-1 h-1 rounded-full" style={{ background: 'rgba(0,212,255,0.5)', boxShadow: '0 0 6px rgba(0,212,255,0.3)' }} />
-              </motion.div>
-
-              {/* Middle ring — faster counter-clockwise */}
-              <motion.div
-                initial={{ opacity: 0, scale: 0.4, rotate: 0 }}
-                animate={{ opacity: 1, scale: 1, rotate: -360 }}
-                transition={{ opacity: { duration: 0.6, delay: 0.15 }, scale: { duration: 0.8, delay: 0.15, ease: 'easeOut' }, rotate: { duration: 12, repeat: Infinity, ease: 'linear' } }}
-                className="absolute rounded-full"
-                style={{ inset: '18px', border: '1px solid rgba(0,229,255,0.15)' }}
-              >
-                <div className="absolute top-1/2 right-0 translate-x-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full" style={{ background: 'var(--cyan-primary)', boxShadow: '0 0 10px var(--cyan-primary), 0 0 20px rgba(0,229,255,0.2)' }} />
-                <div className="absolute bottom-0 left-1/4 translate-y-1/2 w-1 h-1 rounded-full" style={{ background: 'rgba(0,229,255,0.4)' }} />
-              </motion.div>
-
-              {/* Inner ring — fastest clockwise */}
-              <motion.div
-                initial={{ opacity: 0, scale: 0.2, rotate: 0 }}
-                animate={{ opacity: 1, scale: 1, rotate: 360 }}
-                transition={{ opacity: { duration: 0.6, delay: 0.3 }, scale: { duration: 0.8, delay: 0.3, ease: 'easeOut' }, rotate: { duration: 7, repeat: Infinity, ease: 'linear' } }}
-                className="absolute rounded-full"
-                style={{ inset: '40px', border: '1px solid rgba(0,212,255,0.25)' }}
-              >
-                <div className="absolute top-0 left-1/4 -translate-y-1/2 w-1.5 h-1.5 rounded-full" style={{ background: 'var(--gold-primary)', boxShadow: '0 0 8px var(--gold-primary)' }} />
-              </motion.div>
-
-              {/* SKANDA emblem */}
-              <motion.img
-                src="/brand/skanda-emblem.png"
-                alt="SKANDA"
-                width={112}
-                height={112}
-                initial={{ opacity: 0, scale: 0.6 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ delay: 0.3, duration: 0.7, ease: [0.34, 1.56, 0.64, 1] }}
-                className="relative w-28 h-28 select-none pointer-events-none"
-                draggable={false}
-              />
-
-              {/* Faint pulsing radar sweep */}
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: [0, 0.15, 0], rotate: [0, 360] }}
-                transition={{ opacity: { duration: 3, repeat: Infinity }, rotate: { duration: 3, repeat: Infinity, ease: 'linear' }, delay: 0.6 }}
-                className="absolute inset-[10px] rounded-full"
-                style={{ background: 'conic-gradient(from 0deg, transparent 0deg, rgba(0,212,255,0.15) 40deg, transparent 80deg)' }}
-              />
-            </div>
+            {/* ── A globe with a satellite circling it: the launch loader ── */}
+            <motion.div
+              initial={{ opacity: 0, scale: 0.7 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.7, ease: [0.34, 1.56, 0.64, 1] }}
+              className="relative mb-8 z-[2]"
+            >
+              <GlobeLoader tone="navy" size={176} />
+            </motion.div>
 
             {/* ── SKANDA title — letter-by-letter stagger ── */}
             <div className="flex items-center gap-[2px] mb-3 z-[2]">
@@ -1958,11 +1910,15 @@ export default function Dashboard() {
           <div className="flex-1 xl:hidden" />
 
           <Link href="/about#developer" title="About the developer"
-            className="hidden lg:inline-flex items-center gap-2 h-[34px] pl-1 pr-3 rounded-full border border-[var(--glass-border)] bg-[rgba(240,246,255,0.03)] hover:border-[var(--glass-border-strong)] transition-colors shrink-0">
-            {/* eslint-disable-next-line @next/next/no-img-element -- a tiny static avatar */}
-            <img src="/team/shreyash-avatar.webp" alt="" width={26} height={26} className="w-[26px] h-[26px] rounded-full border border-[var(--gold-primary)]/50 bg-[var(--brand-silver)] object-cover" />
+            className="hidden lg:inline-flex items-center gap-2 h-[34px] px-3 rounded-full border border-[var(--glass-border)] bg-[rgba(240,246,255,0.03)] hover:border-[var(--glass-border-strong)] transition-colors shrink-0">
             <span className="text-[10.5px] tracking-[0.2em] uppercase text-[#F0F6FF]" style={{ fontFamily: 'var(--font-brand-sub)' }}>Shreyash</span>
           </Link>
+
+          <a href={ARTHAMIND_URL} target="_blank" rel="noopener noreferrer" title="Open Arthamind, the platform SKANDA is part of"
+            className="inline-flex items-center gap-1.5 h-[34px] px-3 rounded-full border border-[var(--glass-border)] bg-[rgba(0,217,255,0.08)] hover:border-[var(--glass-border-strong)] text-[10.5px] tracking-[0.2em] uppercase text-[#F0F6FF] transition-colors shrink-0"
+            style={{ fontFamily: 'var(--font-brand-sub)' }}>
+            <Landmark className="w-3.5 h-3.5 text-[var(--brand-cyan)]" aria-hidden /> <span className="hidden sm:inline">Arthamind</span>
+          </a>
 
           {/* The console is this page, so the button brings the whole globe back into view. */}
           <button type="button" aria-current="page" title="Back to the whole-globe view (R)"
