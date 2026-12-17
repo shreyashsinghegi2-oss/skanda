@@ -41,9 +41,10 @@ function Ruler({ side }: { side: 'left' | 'right' }) {
   );
 }
 
-export default function Blueprint() {
+/** `bare` drops the gridded paper ground so a backdrop underneath (the cubes) shows through. */
+export default function Blueprint({ bare = false }: { bare?: boolean }) {
   return (
-    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden" style={{ background: `${grid(24, 0.05)}, ${grid(120, 0.09)}, #EEF2F5` }}>
+    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden" style={bare ? undefined : { background: `${grid(24, 0.05)}, ${grid(120, 0.09)}, #EEF2F5` }}>
       <Panel className="left-[1%] top-[8%] h-[38%] w-[20%]" />
       <Panel className="right-[1%] top-[8%] h-[38%] w-[20%]" />
       <Panel className="bottom-[6%] left-[15%] h-[18%] w-[14%] opacity-70" />

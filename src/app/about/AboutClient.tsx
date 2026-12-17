@@ -16,6 +16,7 @@ import AuthorChip from '@/components/landing/AuthorChip';
 import Blueprint from '@/components/landing/Blueprint';
 
 const ScrollGlobe = dynamic(() => import('@/components/landing/ScrollGlobe'), { ssr: false });
+const CubesBackdrop = dynamic(() => import('@/components/landing/CubesBackdrop'), { ssr: false });
 
 /* The blueprint palette, matched to the approved mockup. */
 const INK = '#0E1A2B';
@@ -168,9 +169,10 @@ export default function AboutClient({ paper }: { paper: Paper }) {
 
   return (
     <main className="landing-root relative min-h-screen bg-[#EEF2F5] text-[#0E1A2B] selection:bg-[#2D6A73]/25">
-      {/* Blueprint and globe, fixed behind everything */}
+      {/* Cubes, blueprint and globe, fixed behind everything */}
       <div className="fixed inset-0 z-0">
-        <Blueprint />
+        <CubesBackdrop />
+        <Blueprint bare />
         <ScrollGlobe heroRef={heroRef} />
         <motion.div className="pointer-events-none absolute inset-0 bg-[#EEF2F5]" style={{ opacity: veil }} />
       </div>
