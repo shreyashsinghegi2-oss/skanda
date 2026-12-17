@@ -101,6 +101,8 @@ interface Globe3DProps {
   hoverPoint?: GlobePoint | null;
   /** Text for the ghost pin's label */
   hoverLabel?: string;
+  /** SKANDA: turn the globe to face this point (e.g. the visitor's location) */
+  focus?: GlobePoint | null;
 }
 
 // ============================================================================
@@ -413,7 +415,7 @@ function RotatingGlobe({
       {/* Markers - now inside the rotating group */}
       {markers.map((marker, index) => (
         <Marker
-          key={`marker-${index}-${marker.lat}-${marker.lng}`}
+          key={`marker-${index}-${marker.lat}-${marker.lng}-${marker.label ?? ''}`}
           marker={marker}
           radius={config.radius}
           defaultSize={config.markerSize}
@@ -498,16 +500,22 @@ function Atmosphere({ radius, color, intensity, blur }: AtmosphereProps) {
 
 interface SceneProps extends RotatingGlobeProps {
   config: Required<Globe3DConfig>;
+  focus?: GlobePoint | null;
 }
 
-function Scene({ config, ...rest }: SceneProps) {
+function Scene({ config, focus, ...rest }: SceneProps) {
   const { camera } = useThree();
+  const controls = useThree((s) => s.controls) as { update?: () => void } | null;
 
-  // Set initial camera position (pulled back to accommodate markers)
+  // Set initial camera position (pulled back to accommodate markers);
+  // SKANDA: facing the focus point when there is one.
   React.useEffect(() => {
-    camera.position.set(0, 0, config.radius * 3.5);
+    const distance = config.radius * 3.5;
+    if (focus) camera.position.copy(latLngToVector3(focus.lat, focus.lng, distance));
+    else camera.position.set(0, 0, distance);
     camera.lookAt(0, 0, 0);
-  }, [camera, config.radius]);
+    controls?.update?.();
+  }, [camera, controls, config.radius, focus]);
 
   return (
     <>
