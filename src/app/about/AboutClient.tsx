@@ -17,7 +17,6 @@ import AuthorChip from '@/components/landing/AuthorChip';
 import Blueprint from '@/components/landing/Blueprint';
 import FullForm from '@/components/landing/FullForm';
 import LaunchLoader from '@/components/landing/LaunchLoader';
-import { PinContainer } from '@/components/ui/3d-pin';
 import { ARTHAMIND_URL } from '@/lib/arthamind';
 
 const ScrollGlobe = dynamic(() => import('@/components/landing/ScrollGlobe'), { ssr: false });
@@ -251,8 +250,8 @@ export default function AboutClient({ paper }: { paper: Paper }) {
             <Info className="h-4 w-4" /> Intro
           </button>
           <a href={ARTHAMIND_URL} target="_blank" rel="noopener noreferrer" title="Open Arthamind, the platform SKANDA is part of"
-            className="ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md bg-[#0B1220] px-3 py-1.5 text-[12px] font-semibold uppercase tracking-[0.1em] text-white transition-colors hover:bg-[#1F5A61] sm:ml-1" style={SUB_FONT}>
-            <Landmark className="h-4 w-4" /> <span className="hidden sm:inline">Arthamind</span>
+            className="ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md bg-[#0C7A4D] px-3 py-1.5 text-[12px] font-semibold uppercase tracking-[0.1em] text-white transition-colors hover:bg-[#09603C] sm:ml-1" style={SUB_FONT}>
+            <Landmark className="h-4 w-4" /> <span className="hidden sm:inline">ArthaMind</span>
           </a>
           <Link href="/" className="ml-2 inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-md border-2 border-[#1F5A61] px-3 py-1.5 text-[12.5px] font-semibold uppercase tracking-[0.1em] text-[#1F5A61] transition-colors hover:bg-[#1F5A61] hover:text-white sm:px-3.5" style={SUB_FONT}>
             <span className="hidden sm:inline">Launch</span> console <ArrowRight className="h-4 w-4" />
@@ -405,17 +404,20 @@ export default function AboutClient({ paper }: { paper: Paper }) {
               Arthamind is an AI-powered financial intelligence platform from Artha Bench: it helps people learn finance, explore markets and keep their own research workspace. In finance almost everything is tied to world events, from a war near an oil route to a storm over a port, so Arthamind needs a live, honest view of the world. SKANDA is that view.
             </SectionHead>
             <div className="flex min-h-[26rem] items-center justify-center">
-              <PinContainer title="Open Arthamind" href={ARTHAMIND_URL}>
-                <div className="flex h-[16rem] w-[17rem] basis-full flex-col p-4 tracking-tight text-slate-100/50 sm:w-[20rem]">
-                  <h3 className="!m-0 max-w-xs !pb-2 text-base font-bold text-slate-100">Arthamind × Artha Bench</h3>
-                  <div className="!m-0 !p-0 text-base font-normal">
-                    <span className="text-slate-400">AI-powered financial intelligence. SKANDA brings it the world events behind the markets.</span>
-                  </div>
-                  <div className="mt-4 flex w-full flex-1 items-center justify-center rounded-lg bg-gradient-to-br from-[#0B1220] via-[#2D6A73] to-[#00D4FF]">
-                    <span className="text-2xl font-extrabold tracking-[0.2em] text-white" style={BRAND_FONT}>ARTHAMIND</span>
-                  </div>
-                </div>
-              </PinContainer>
+              <div className="w-full max-w-md rounded-2xl border border-[#2D6A73]/20 bg-white/90 p-6 shadow-[0_18px_40px_-28px_rgba(14,26,43,0.45)]">
+                <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-[#0C7A4D]">ArthaMind by Artha Bench Pro</p>
+                <p className="mt-2 text-2xl font-bold leading-snug text-[#0E1A2B]" style={SUB_FONT}>Ask a money question. Get the working, not just an answer.</p>
+                <ul className="mt-4 space-y-2.5 text-[14px] leading-relaxed text-[#3D4C5A]">
+                  <li><span className="font-semibold text-[#0E1A2B]">ArthaMind</span> answers tax, loan, SIP and insurance questions in 13 Indian languages.</li>
+                  <li><span className="font-semibold text-[#0E1A2B]">Artha Bench Pro</span> is the workspace: 15 money modules for tracking, planning and learning.</li>
+                  <li><span className="font-semibold text-[#0E1A2B]">SKANDA</span> shows the world events that move the numbers.</li>
+                </ul>
+                <a href={ARTHAMIND_URL} target="_blank" rel="noopener noreferrer"
+                  className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#0C7A4D] px-5 py-3 text-[15px] font-semibold text-white shadow-[0_6px_16px_-8px_rgba(12,122,77,0.7)] transition-colors hover:bg-[#09603C] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0C7A4D]">
+                  Try ArthaMind free <ArrowRight className="h-4 w-4" />
+                </a>
+                <p className="mt-2.5 text-center text-[11.5px] text-[#3D4C5A]/80">Opens {new URL(ARTHAMIND_URL).host} in a new tab. Not investment advice.</p>
+              </div>
             </div>
           </div>
         </Section>
