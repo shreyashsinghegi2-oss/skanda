@@ -136,6 +136,7 @@ in-memory history (trails of about the last hour).
 | `OPENWATERS_API_KEY` | empty | Optional free personal token (raises the area per request to 400 square degrees). |
 | `OPENWATERS_BBOXES` | India | Your own areas: `minLat,minLon,maxLat,maxLon;…`, each at most 100 square degrees (400 with a token). |
 | `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` | Public address of the deployment, for page metadata and share links. |
+| `NEXT_PUBLIC_ARTHAMIND_URL` | `https://artha-bench-pro.vercel.app` | Where the "Arthamind" buttons go (https only). Read at build time. |
 
 With neither feed live, the layer still shows the curated ports and
 chokepoints, and says so in the layer panel.

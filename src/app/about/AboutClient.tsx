@@ -1,12 +1,13 @@
 'use client';
 
-import { useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
-import { motion, useScroll, useTransform, type MotionValue } from 'framer-motion';
+import { AnimatePresence, motion, useScroll, useTransform, type MotionValue } from 'framer-motion';
+import { MotionConfig } from 'motion/react';
 import {
   Activity, ArrowRight, BellRing, Bot, ChevronDown, Database, Download, ExternalLink, Eye, FileText, Flame, Gauge, Globe2, History,
-  KeyRound, Layers, Mail, MapPin, Newspaper, Plane, Radar, Satellite, Server, ShieldCheck, Ship, Siren, Users, Waves,
+  Info, KeyRound, Landmark, Layers, Mail, MapPin, Newspaper, Plane, Radar, Satellite, Server, ShieldCheck, Ship, Siren, Users, Waves,
 } from 'lucide-react';
 import { DEVELOPER, developerLinks } from '@/lib/developer';
 import { captionOpacity } from '@/lib/landing/globe-story';
@@ -14,9 +15,17 @@ import type { Paper } from '@/lib/paper-source';
 import Markdown from '@/components/paper/Markdown';
 import AuthorChip from '@/components/landing/AuthorChip';
 import Blueprint from '@/components/landing/Blueprint';
+import FullForm from '@/components/landing/FullForm';
+import LaunchLoader from '@/components/landing/LaunchLoader';
+import { PinContainer } from '@/components/ui/3d-pin';
+import { ARTHAMIND_URL } from '@/lib/arthamind';
 
 const ScrollGlobe = dynamic(() => import('@/components/landing/ScrollGlobe'), { ssr: false });
 const CubesBackdrop = dynamic(() => import('@/components/landing/CubesBackdrop'), { ssr: false });
+const PinGlobe = dynamic(() => import('@/components/landing/PinGlobe'), { ssr: false });
+const IntroOverlay = dynamic(() => import('@/components/landing/IntroOverlay'), { ssr: false });
+
+const INTRO_SEEN_KEY = 'skanda-intro-seen';
 
 /* The blueprint palette, matched to the approved mockup. */
 const INK = '#0E1A2B';
@@ -25,6 +34,9 @@ const BRAND_FONT = { fontFamily: 'var(--font-brand, Orbitron), sans-serif' };
 const SUB_FONT = { fontFamily: 'var(--font-brand-sub, "Exo 2"), sans-serif' };
 /* White halo so copy stays readable over the globe's dark land. */
 const HALO = { textShadow: '0 0 18px #fff, 0 0 8px #fff, 0 0 2px #fff' };
+/* Deep Navy, and a plain system face that reads easily at any size. */
+const NAVY = '#0B1220';
+const READABLE_FONT = { fontFamily: 'ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' };
 
 const PLANE_PATH = 'M12 1.5l1.4 7 8.6 4.5v2l-8.6-2.4-.4 6.4 3 2.2v1.4l-4-1-4 1v-1.4l3-2.2-.4-6.4L2 15v-2l8.6-4.5z';
 
@@ -43,9 +55,10 @@ function HeroBadge() {
         <span aria-hidden className="skanda-orbit-rev absolute -inset-4 rounded-full">
           <span className="absolute -bottom-1 left-1/2 h-2 w-2 -translate-x-1/2 rounded-full bg-[#D4892A] shadow-[0_0_8px_#D4892A]" />
         </span>
-        {/* eslint-disable-next-line @next/next/no-img-element -- a small static portrait */}
-        <img src={DEVELOPER.avatar} alt={`${DEVELOPER.name}, developer of SKANDA`} width={64} height={64}
-          className="relative h-16 w-16 rounded-full border-[3px] border-white bg-[#C0C6D4] object-cover shadow-[0_6px_24px_rgba(14,26,43,0.25)] transition-transform group-hover:scale-105" />
+        {/* the SKANDA emblem: the developer's photo appears only in the Developer section */}
+        {/* eslint-disable-next-line @next/next/no-img-element -- the brand emblem */}
+        <img src="/brand/skanda-emblem.png" alt="" width={64} height={64}
+          className="relative h-16 w-16 rounded-full border-[3px] border-white bg-[#0B1220] object-contain p-1.5 shadow-[0_6px_24px_rgba(14,26,43,0.25)] transition-transform group-hover:scale-105" />
       </span>
       <span className="text-[13px] uppercase tracking-[0.28em] sm:text-[15px]" style={{ ...SUB_FONT, ...HALO, color: TEAL }}>Engineered by Shreyash</span>
     </Link>
@@ -88,8 +101,15 @@ function Caption({ i, progress }: { i: number; progress: MotionValue<number> }) 
   const c = CAPTIONS[i];
   return (
     <motion.div style={{ opacity, y }} className="absolute inset-x-0 top-1/2 -translate-y-1/2 px-6 text-center" aria-hidden={!first}>
-      <p className="mx-auto max-w-3xl text-[11px] font-bold uppercase tracking-[0.22em] sm:text-[15px]" style={{ ...SUB_FONT, ...HALO, color: TEAL }}>{c.kicker}</p>
-      <h2 className={`mx-auto mt-3 max-w-5xl font-extrabold ${first ? 'text-6xl leading-none sm:text-8xl md:text-[132px]' : 'text-3xl sm:text-5xl'}`} style={{ ...(first ? {} : SUB_FONT), ...HALO, color: INK }}>
+      {first ? (
+        /* The full form, on a solid card in Deep Navy so it never melts into the cubes behind it. */
+        <p className="mx-auto inline-block max-w-4xl rounded-xl border border-[#0B1220]/20 bg-white/95 px-4 py-2.5 text-[15px] font-semibold leading-snug shadow-[0_12px_32px_-12px_rgba(11,18,32,0.45)] sm:px-6 sm:py-3 sm:text-[22px]" style={{ ...READABLE_FONT, color: NAVY }}>
+          <FullForm initialClass="font-extrabold text-[#1F5A61] underline decoration-[#00D4FF] decoration-[3px] underline-offset-4" />
+        </p>
+      ) : (
+        <p className="mx-auto max-w-3xl text-[11px] font-bold uppercase tracking-[0.22em] sm:text-[15px]" style={{ ...SUB_FONT, ...HALO, color: TEAL }}>{c.kicker}</p>
+      )}
+      <h2 className={`mx-auto mt-3 max-w-5xl font-extrabold ${first ? 'text-6xl leading-none sm:text-8xl md:text-[132px]' : 'text-3xl sm:text-5xl'}`} style={{ ...(first ? {} : SUB_FONT), ...HALO, color: first ? NAVY : INK }}>
         {c.title}
       </h2>
       <p className="mx-auto mt-6 max-w-xl text-[15px] leading-relaxed sm:text-lg" style={{ ...HALO, color: INK }}>{c.body}</p>
@@ -99,6 +119,20 @@ function Caption({ i, progress }: { i: number; progress: MotionValue<number> }) 
 }
 
 /* ───────────── Building blocks ───────────── */
+
+/** Mounts its children only once they are near the viewport (WebGL stays off until needed). */
+function LazyMount({ children, minHeight }: { children: ReactNode; minHeight: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || on) return;
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setOn(true); io.disconnect(); } }, { rootMargin: '300px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [on]);
+  return <div ref={ref} style={{ minHeight }}>{on ? children : null}</div>;
+}
 
 function SectionHead({ kicker, title, children }: { kicker: string; title: string; children?: ReactNode }) {
   return (
@@ -142,6 +176,7 @@ function GitHubMark({ className = '' }: { className?: string }) {
 const NAV = [
   { href: '#mission', label: 'Mission' },
   { href: '#capabilities', label: 'Capabilities' },
+  { href: '#arthamind', label: 'Arthamind' },
   { href: '#how', label: 'How it works' },
   { href: '#developer', label: 'Developer' },
   { href: '#paper', label: 'Paper' },
@@ -167,8 +202,26 @@ export default function AboutClient({ paper }: { paper: Paper }) {
   });
   const links = developerLinks(DEVELOPER);
 
+  /* Launch screen first, then (on a visitor's first visit this session) the introduction. */
+  const [intro, setIntro] = useState(false);
+  const onLaunched = useCallback(() => {
+    let seen = false;
+    try { seen = sessionStorage.getItem(INTRO_SEEN_KEY) === '1'; } catch { /* storage blocked */ }
+    const forced = new URLSearchParams(window.location.search).get('intro') === '1';
+    if (!seen || forced) setIntro(true);
+  }, []);
+  const closeIntro = useCallback(() => {
+    setIntro(false);
+    try { sessionStorage.setItem(INTRO_SEEN_KEY, '1'); } catch { /* storage blocked */ }
+  }, []);
+  const openIntro = useCallback(() => setIntro(true), []);
+
   return (
+    <MotionConfig reducedMotion="user">
     <main className="landing-root relative min-h-screen bg-[#EEF2F5] text-[#0E1A2B] selection:bg-[#2D6A73]/25">
+      <LaunchLoader onDone={onLaunched} />
+      <AnimatePresence>{intro && <IntroOverlay onClose={closeIntro} />}</AnimatePresence>
+
       {/* Cubes, blueprint and globe, fixed behind everything */}
       <div className="fixed inset-0 z-0">
         <CubesBackdrop />
@@ -193,12 +246,15 @@ export default function AboutClient({ paper }: { paper: Paper }) {
               <a key={n.href} href={n.href} className="whitespace-nowrap rounded-md px-2.5 py-2 text-[12.5px] uppercase tracking-[0.08em] text-[#0E1A2B]/85 transition-colors hover:text-[#1F5A61]" style={SUB_FONT}>{n.label}</a>
             ))}
           </div>
-          <Link href="#developer" className="ml-auto hidden shrink-0 items-center gap-2 rounded-full border border-[#2D6A73]/30 bg-white/70 py-1 pl-1 pr-3.5 lg:ml-3 lg:inline-flex">
-            {/* eslint-disable-next-line @next/next/no-img-element -- a tiny static avatar */}
-            <img src={DEVELOPER.avatar} alt="" width={28} height={28} className="h-7 w-7 rounded-full border border-[#2D6A73]/40 object-cover" />
-            <span className="text-[12px] uppercase tracking-[0.12em]" style={{ ...SUB_FONT, color: INK }}>Shreyash</span>
-          </Link>
-          <Link href="/" className="ml-auto inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-md border-2 border-[#1F5A61] px-3 py-1.5 text-[12.5px] font-semibold uppercase tracking-[0.1em] text-[#1F5A61] transition-colors hover:bg-[#1F5A61] hover:text-white sm:px-3.5 md:ml-2 lg:ml-4" style={SUB_FONT}>
+          <button type="button" onClick={openIntro} title="Show the introduction again"
+            className="ml-auto hidden shrink-0 items-center gap-1.5 rounded-md px-2 py-2 text-[12px] uppercase tracking-[0.1em] text-[#0E1A2B]/85 hover:text-[#1F5A61] sm:inline-flex md:ml-2" style={SUB_FONT}>
+            <Info className="h-4 w-4" /> Intro
+          </button>
+          <a href={ARTHAMIND_URL} target="_blank" rel="noopener noreferrer" title="Open Arthamind, the platform SKANDA is part of"
+            className="ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md bg-[#0B1220] px-3 py-1.5 text-[12px] font-semibold uppercase tracking-[0.1em] text-white transition-colors hover:bg-[#1F5A61] sm:ml-1" style={SUB_FONT}>
+            <Landmark className="h-4 w-4" /> <span className="hidden sm:inline">Arthamind</span>
+          </a>
+          <Link href="/" className="ml-2 inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-md border-2 border-[#1F5A61] px-3 py-1.5 text-[12.5px] font-semibold uppercase tracking-[0.1em] text-[#1F5A61] transition-colors hover:bg-[#1F5A61] hover:text-white sm:px-3.5" style={SUB_FONT}>
             <span className="hidden sm:inline">Launch</span> console <ArrowRight className="h-4 w-4" />
           </Link>
         </nav>
@@ -287,6 +343,16 @@ export default function AboutClient({ paper }: { paper: Paper }) {
           </div>
         </Section>
 
+        {/* Drop a pin */}
+        <Section id="pin">
+          <SectionHead kicker="Try it" title="Point anywhere on Earth and drop a pin.">
+            A small taste of the console: move the pointer over the globe and a pin follows it with its coordinates. Click, and the pin drops there, named after the nearest town.
+          </SectionHead>
+          <div className="mt-10">
+            <LazyMount minHeight={500}><PinGlobe /></LazyMount>
+          </div>
+        </Section>
+
         {/* India */}
         <Section id="india">
           <div className="grid items-start gap-10 lg:grid-cols-[1fr_1.1fr]">
@@ -330,6 +396,28 @@ export default function AboutClient({ paper }: { paper: Paper }) {
               </li>
             ))}
           </ol>
+        </Section>
+
+        {/* Arthamind */}
+        <Section id="arthamind">
+          <div className="grid items-center gap-12 lg:grid-cols-[1fr_1fr]">
+            <SectionHead kicker="Part of Arthamind" title="SKANDA is Arthamind’s window on the world.">
+              Arthamind is an AI-powered financial intelligence platform from Artha Bench: it helps people learn finance, explore markets and keep their own research workspace. In finance almost everything is tied to world events, from a war near an oil route to a storm over a port, so Arthamind needs a live, honest view of the world. SKANDA is that view.
+            </SectionHead>
+            <div className="flex min-h-[26rem] items-center justify-center">
+              <PinContainer title="Open Arthamind" href={ARTHAMIND_URL}>
+                <div className="flex h-[16rem] w-[17rem] basis-full flex-col p-4 tracking-tight text-slate-100/50 sm:w-[20rem]">
+                  <h3 className="!m-0 max-w-xs !pb-2 text-base font-bold text-slate-100">Arthamind × Artha Bench</h3>
+                  <div className="!m-0 !p-0 text-base font-normal">
+                    <span className="text-slate-400">AI-powered financial intelligence. SKANDA brings it the world events behind the markets.</span>
+                  </div>
+                  <div className="mt-4 flex w-full flex-1 items-center justify-center rounded-lg bg-gradient-to-br from-[#0B1220] via-[#2D6A73] to-[#00D4FF]">
+                    <span className="text-2xl font-extrabold tracking-[0.2em] text-white" style={BRAND_FONT}>ARTHAMIND</span>
+                  </div>
+                </div>
+              </PinContainer>
+            </div>
+          </div>
         </Section>
 
         {/* Developer */}
@@ -438,5 +526,6 @@ export default function AboutClient({ paper }: { paper: Paper }) {
         </footer>
       </div>
     </main>
+    </MotionConfig>
   );
 }
